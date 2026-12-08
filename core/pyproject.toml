@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "rpyview"
 version = "0.1.0"
 description = "Analizador de novelas visuales Ren'Py: eventos, decisiones, mapa, personajes y texto."
+license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.110",

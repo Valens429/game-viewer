@@ -105,4 +105,4 @@ The original plan is in [PLAN.md](PLAN.md).
 
 ## License
 
-No license has been chosen yet.
+[MIT](LICENSE). The screenshots show a third-party game whose art is not covered by this license.

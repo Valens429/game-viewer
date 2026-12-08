@@ -90,4 +90,4 @@ Estructura y decisiones de diseño: [docs/NOTAS.es.md](docs/NOTAS.es.md). Plan o
 
 ## Licencia
 
-Todavía no se eligió una licencia.
+[MIT](LICENSE). Las capturas muestran un juego de terceros cuyo arte no está cubierto por esta licencia.
