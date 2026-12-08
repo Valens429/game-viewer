@@ -8,3 +8,5 @@ core/rpyview/web_dist/
 *.analysis.json
 .claude/
 *.tsbuildinfo
+dist/
+build/

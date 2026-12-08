@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="rpyview", description="Analizador de novelas visuales Ren'Py")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd")
 
     a = sub.add_parser("analyze", help="Analizar un juego y mostrar un resumen")
     a.add_argument("path", help="Carpeta del juego, su carpeta game/ o un .zip")
@@ -92,4 +92,6 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_serve)
 
     args = p.parse_args(argv)
+    if args.cmd is None:  # sin argumentos (doble clic en el .exe): abrir el visor
+        args = p.parse_args(["serve"])
     return args.func(args)

@@ -44,7 +44,20 @@ Reads plain `.rpy` scripts, compiled `.rpyc` files and packed `.rpa` archives (r
 | ![Choices](docs/img/03-choices.png) | ![Characters](docs/img/07-characters.png) |
 | **Choices** — conditions, effects and reachable endings | **Characters** — lines and scenes per character |
 
-## Install
+## Install and use
+
+**Easiest:** download `RenPyViewer.exe` from the [Releases](https://github.com/Valens429/renpy-viewer/releases) page and double-click it. Your browser opens the viewer; paste the path to a game folder or drag a `.zip` onto the page. Close the console window to quit.
+
+Saved analyses live in `%LOCALAPPDATA%pyviewnalyses` (override with the `RPYVIEW_DATA` environment variable).
+
+### Command line (optional)
+
+```powershell
+RenPyViewer.exe analyze "C:\Games\MyNovel" -o analysis.json
+RenPyViewer.exe serve --port 9000 --no-browser
+```
+
+### From source
 
 Requires Python 3.10+ and Node.js (only to build the interface).
 
@@ -52,25 +65,11 @@ Requires Python 3.10+ and Node.js (only to build the interface).
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e "core[dev]"
 cd web; npm install; npm run build; cd ..
+.\.venv\Scriptspyview        # opens the viewer
+.uild_exe.ps1                  # builds dist\RenPyViewer.exe
 ```
 
 `npm run build` puts the compiled interface in `core/rpyview/web_dist`, which is what the server serves.
-
-## Use
-
-```powershell
-.\.venv\Scripts\rpyview serve
-```
-
-It opens `http://127.0.0.1:8777`. Paste the path to a game folder, or drag a `.zip` onto the page.
-
-Without the interface:
-
-```powershell
-.\.venv\Scripts\rpyview analyze "C:\Games\MyNovel" -o analysis.json
-```
-
-Saved analyses live in `%LOCALAPPDATA%\rpyview\analyses` (override with the `RPYVIEW_DATA` environment variable).
 
 ## Development
 
