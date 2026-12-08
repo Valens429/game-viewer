@@ -1,0 +1,164 @@
+import { t, locale } from "../i18n";
+import { useEffect, useRef, useState } from "react";
+import { api, localAnalyses } from "../api";
+import { href, navigate } from "../router";
+import type { Analysis, AnalysisMeta } from "../types";
+import { fmt } from "../util";
+import { LangSwitch } from "../LangSwitch";
+
+export default function Home() {
+  const [path, setPath] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<AnalysisMeta[] | null>(null);
+  const [drag, setDrag] = useState(false);
+  const zipInput = useRef<HTMLInputElement>(null);
+  const jsonInput = useRef<HTMLInputElement>(null);
+
+  const loadRecent = () => api.list().then(setRecent, () => setRecent([]));
+  useEffect(() => {
+    loadRecent();
+  }, []);
+
+  async function run(label: string, fn: () => Promise<AnalysisMeta>) {
+    setBusy(label);
+    setError(null);
+    try {
+      const meta = await fn();
+      navigate(href(meta.id, "resumen"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function onZip(file: File | undefined) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setError(t("Subí un archivo .zip con la carpeta del juego."));
+      return;
+    }
+    run(t("Analizando {name}…", { name: file.name }), () => api.analyzeZip(file));
+  }
+
+  async function onJson(file: File | undefined) {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text()) as Analysis;
+      if (!data.game || !data.graph) throw new Error(t("El archivo no es un análisis de Ren'Py Viewer"));
+      const id = `local-${Date.now()}`;
+      localAnalyses.set(id, data);
+      navigate(href(id, "resumen"));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="home">
+      <div className="home-lang">
+        <LangSwitch />
+      </div>
+      <header className="home-head">
+        <span className="logo big">R</span>
+        <div>
+          <h1>Ren'Py Viewer</h1>
+          <p className="muted">{t("Analizá una novela visual: eventos, decisiones, mapa, personajes y todo el texto.")}</p>
+        </div>
+      </header>
+
+      <section className="card">
+        <h2>{t("Analizar un juego")}</h2>
+        <form
+          className="path-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (path.trim()) run(t("Analizando…"), () => api.analyzePath(path));
+          }}
+        >
+          <input
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            placeholder={t("Ruta de la carpeta del juego, p. ej. C:\\Juegos\\MiNovela")}
+            disabled={!!busy}
+          />
+          <button type="submit" disabled={!!busy || !path.trim()}>
+            {t("Analizar")}
+          </button>
+        </form>
+        <p className="hint">
+          {t("Puede ser la carpeta del juego, su carpeta")} <code>game/</code> {t("o un archivo .zip.")}
+        </p>
+
+        <div
+          className={`dropzone ${drag ? "drag" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrag(false);
+            onZip(e.dataTransfer.files[0]);
+          }}
+          onClick={() => zipInput.current?.click()}
+        >
+          <strong>{t("Arrastrá un .zip del juego acá")}</strong>
+          <span className="muted">{t("o hacé clic para elegirlo")}</span>
+          <input ref={zipInput} type="file" accept=".zip" hidden onChange={(e) => onZip(e.target.files?.[0])} />
+        </div>
+
+        <div className="row-actions">
+          <button className="ghost" onClick={() => jsonInput.current?.click()}>
+            {t("Abrir un análisis .json guardado")}
+          </button>
+          <input ref={jsonInput} type="file" accept=".json" hidden onChange={(e) => onJson(e.target.files?.[0])} />
+        </div>
+
+        {busy && (
+          <div className="busy">
+            <div className="spinner" /> {busy}
+          </div>
+        )}
+        {error && <p className="err">{error}</p>}
+      </section>
+
+      <section className="card">
+        <h2>{t("Análisis recientes")}</h2>
+        {recent === null && <p className="muted">{t("Cargando…")}</p>}
+        {recent?.length === 0 && <p className="muted">{t("Todavía no analizaste ningún juego.")}</p>}
+        <ul className="recent">
+          {recent?.map((r) => (
+            <li key={r.id}>
+              <a href={href(r.id, "resumen")}>
+                <strong>{r.name}</strong>
+                {r.version && <span className="muted"> v{r.version}</span>}
+                <span className="muted small block">
+                  {t("{n} palabras", { n: fmt(r.words) })} · {t("{n} labels", { n: r.labels })} · {t("{n} decisiones", { n: r.menus })} · {t("{n} finales", { n: r.endings })} ·{" "}
+                  {new Date(r.analyzed_at).toLocaleString(locale())}
+                </span>
+                {r.errors > 0 && <span className="pill warn">{t("{n} problemas", { n: r.errors })}</span>}
+              </a>
+              <button
+                className="icon-btn"
+                title={t("Borrar análisis")}
+                onClick={async () => {
+                  await api.remove(r.id);
+                  loadRecent();
+                }}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="muted small center">
+        {t("Todo se procesa en tu PC y nunca se ejecuta código del juego. Lee scripts")} <code>.rpy</code>, {t("compilados")}{" "}
+        <code>.rpyc</code> {t("y archivos empaquetados")} <code>.rpa</code>.
+      </p>
+    </div>
+  );
+}

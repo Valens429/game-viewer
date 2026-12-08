@@ -1,0 +1,164 @@
+import { t, useLang } from "./i18n";
+import { LangSwitch } from "./LangSwitch";
+import { useEffect, useState } from "react";
+import { api, localAnalyses } from "./api";
+import { href, navigate, useRoute } from "./router";
+import { AnalysisProvider, useAnalysis } from "./store";
+import type { Analysis } from "./types";
+import { downloadJson } from "./util";
+import Home from "./pages/Home";
+import Overview from "./pages/Overview";
+import MapView from "./pages/MapView";
+import Decisions from "./pages/Decisions";
+import Characters from "./pages/Characters";
+import Script from "./pages/Script";
+import Variables from "./pages/Variables";
+import Assets from "./pages/Assets";
+import Warnings from "./pages/Warnings";
+import Routes from "./pages/Routes";
+import Player from "./pages/Player";
+import { download, toHtml, toMarkdown } from "./export";
+
+const TABS: { id: string; name: string; icon: string }[] = [
+  { id: "resumen", name: "Resumen", icon: "◧" },
+  { id: "mapa", name: "Mapa", icon: "⌘" },
+  { id: "decisiones", name: "Decisiones", icon: "◆" },
+  { id: "rutas", name: "Rutas", icon: "🏁" },
+  { id: "jugar", name: "Jugar", icon: "▶" },
+  { id: "personajes", name: "Personajes", icon: "☺" },
+  { id: "guion", name: "Guion", icon: "¶" },
+  { id: "variables", name: "Variables", icon: "𝑥" },
+  { id: "assets", name: "Assets", icon: "▣" },
+  { id: "avisos", name: "Avisos", icon: "!" },
+]; // los nombres se traducen al mostrarlos
+
+export default function App() {
+  const route = useRoute();
+  useLang();
+  if (!route.aid) return <Home />;
+  return <Loader aid={route.aid} tab={route.tab} arg={route.arg} />;
+}
+
+function Loader({ aid, tab, arg }: { aid: string; tab: string; arg: string | null }) {
+  const [data, setData] = useState<Analysis | null>(() => localAnalyses.get(aid) ?? null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (localAnalyses.has(aid)) {
+      setData(localAnalyses.get(aid)!);
+      return;
+    }
+    if (aid.startsWith("local-")) {
+      setError(t("Este análisis se abrió desde un archivo y ya no está en memoria. Volvé a abrirlo."));
+      return;
+    }
+    setData(null);
+    setError(null);
+    api.get(aid).then(setData, (e: Error) => setError(e.message));
+  }, [aid]);
+
+  if (error)
+    return (
+      <div className="center-msg">
+        <p className="err">{error}</p>
+        <a href="#/">← {t("Volver al inicio")}</a>
+      </div>
+    );
+  if (!data)
+    return (
+      <div className="center-msg">
+        <div className="spinner" />
+        <p>{t("Cargando análisis…")}</p>
+      </div>
+    );
+  return (
+    <AnalysisProvider data={data} aid={aid}>
+      <Layout tab={tab} arg={arg} />
+    </AnalysisProvider>
+  );
+}
+
+function Layout({ tab, arg }: { tab: string; arg: string | null }) {
+  const { data, aid } = useAnalysis();
+  const errors = data.warnings.filter((w) => w.level !== "info").length;
+
+  useEffect(() => {
+    document.title = `${data.game.name} · Ren'Py Viewer`;
+    return () => {
+      document.title = "Ren'Py Viewer";
+    };
+  }, [data.game.name]);
+
+  let page;
+  switch (tab) {
+    case "mapa":
+      page = <MapView focus={arg} />;
+      break;
+    case "decisiones":
+      page = <Decisions />;
+      break;
+    case "rutas":
+      page = <Routes selected={arg} />;
+      break;
+    case "jugar":
+      page = <Player start={arg} />;
+      break;
+    case "personajes":
+      page = <Characters selected={arg} />;
+      break;
+    case "guion":
+      page = <Script target={arg} />;
+      break;
+    case "variables":
+      page = <Variables selected={arg} />;
+      break;
+    case "assets":
+      page = <Assets />;
+      break;
+    case "avisos":
+      page = <Warnings />;
+      break;
+    default:
+      page = <Overview />;
+  }
+
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <a className="brand" href="#/">
+          <span className="logo">R</span>
+          <span>Ren'Py Viewer</span>
+        </a>
+        <div className="game-title" title={data.game.origin}>
+          {data.game.name}
+          {data.game.version && <span className="muted"> v{data.game.version}</span>}
+        </div>
+        <nav>
+          {TABS.map((tb) => (
+            <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>
+              <span className="icon">{tb.icon}</span>
+              {t(tb.name)}
+              {tb.id === "avisos" && errors > 0 && <span className="badge">{errors}</span>}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <LangSwitch />
+          <button className="ghost" onClick={() => download(`${data.game.name} - ${t("guion")}.md`, toMarkdown(data), "text/markdown")}>
+            ⤓ {t("Guion")} (Markdown)
+          </button>
+          <button className="ghost" onClick={() => download(`${data.game.name} - ${t("guion")}.html`, toHtml(data), "text/html")}>
+            ⤓ {t("Guion")} (HTML / PDF)
+          </button>
+          <button className="ghost" onClick={() => downloadJson(`${data.game.name}.analysis.json`, data)}>
+            ⤓ {t("Análisis")} (JSON)
+          </button>
+          <button className="ghost" onClick={() => navigate("#/")}>
+            ← {t("Otro juego")}
+          </button>
+        </div>
+      </aside>
+      <main className={`content tab-${tab || "resumen"}`}>{page}</main>
+    </div>
+  );
+}
