@@ -35,18 +35,14 @@ Lee scripts `.rpy`, compilados `.rpyc` y archivos empaquetados `.rpa` (se leen e
 
 ### Capturas
 
-*(Con Purrfect Apawcalypse: Purrgatory Furever. El arte del juego es de sus creadores y se muestra solo para ilustrar la herramienta.)*
+*(Título y arte del juego de terceros ocultos o fuera de las capturas.)*
 
 | | |
 |---|---|
-| ![Jugar](docs/img/05-play.png) | ![Notificaciones](docs/img/06-play-notifications.png) |
-| **Jugar** — el guion corriendo con las imágenes del juego | **Notificaciones** — variables que cambian mientras jugás |
 | ![Mapa](docs/img/02-map.png) | ![Rutas](docs/img/04-routes.png) |
 | **Mapa** — flujo entre archivos (clic para abrir el mapa de uno) | **Rutas** — camino más corto a cada final |
 | ![Decisiones](docs/img/03-choices.png) | ![Personajes](docs/img/07-characters.png) |
 | **Decisiones** — condiciones, efectos y finales alcanzables | **Personajes** — líneas y escenas de cada uno |
-| ![Guion](docs/img/08-script.png) | ![Assets](docs/img/09-assets.png) |
-| **Guion** — con buscador y condiciones a la vista | **Assets** — galería y personajes armados |
 
 ## Instalar
 

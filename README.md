@@ -35,18 +35,14 @@ Reads plain `.rpy` scripts, compiled `.rpyc` files and packed `.rpa` archives (r
 
 ### Screenshots
 
-*(Shown with Purrfect Apawcalypse: Purrgatory Furever. The game's art belongs to its creators and appears here only to illustrate the tool.)*
+*(Third-party game title and art hidden or left out.)*
 
 | | |
 |---|---|
-| ![Play](docs/img/05-play.png) | ![Notifications](docs/img/06-play-notifications.png) |
-| **Play** — script running with the game's images | **Notifications** — variables changing as you play |
 | ![Map](docs/img/02-map.png) | ![Routes](docs/img/04-routes.png) |
 | **Map** — flow between script files (click one to open its label map) | **Routes** — shortest path to each ending |
 | ![Choices](docs/img/03-choices.png) | ![Characters](docs/img/07-characters.png) |
 | **Choices** — conditions, effects and reachable endings | **Characters** — lines and scenes per character |
-| ![Script](docs/img/08-script.png) | ![Assets](docs/img/09-assets.png) |
-| **Script** — searchable, with conditions inline | **Assets** — gallery and assembled characters |
 
 ## Install
 
