@@ -48,7 +48,7 @@ Reads plain `.rpy` scripts, compiled `.rpyc` files and packed `.rpa` archives (r
 
 **Easiest:** download `RenPyViewer.exe` from the [Releases](https://github.com/Valens429/renpy-viewer/releases) page and double-click it. Your browser opens the viewer; paste the path to a game folder or drag a `.zip` onto the page. Close the console window to quit.
 
-Saved analyses live in `%LOCALAPPDATA%pyviewnalyses` (override with the `RPYVIEW_DATA` environment variable).
+Saved analyses live in `%LOCALAPPDATA%\rpyview\analyses` (override with the `RPYVIEW_DATA` environment variable).
 
 ### Command line (optional)
 
@@ -65,8 +65,8 @@ Requires Python 3.10+ and Node.js (only to build the interface).
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e "core[dev]"
 cd web; npm install; npm run build; cd ..
-.\.venv\Scriptspyview        # opens the viewer
-.uild_exe.ps1                  # builds dist\RenPyViewer.exe
+.\.venv\Scripts\rpyview        # opens the viewer
+.\build_exe.ps1                  # builds dist\RenPyViewer.exe
 ```
 
 `npm run build` puts the compiled interface in `core/rpyview/web_dist`, which is what the server serves.
