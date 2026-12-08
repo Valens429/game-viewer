@@ -5,6 +5,7 @@ $root = $PSScriptRoot
 Push-Location "$root\core"
 & "$root\.venv\Scripts\python" -m PyInstaller --noconfirm --onefile --name RenPyViewer --paths . `
   --add-data "$root\core\rpyview\web_dist;rpyview/web_dist" `
+  --icon "$root\assets\icon.ico" `
   --collect-submodules uvicorn --hidden-import multipart `
   --distpath "$root\dist" --workpath "$root\build" --specpath "$root\build" launcher.py
 Pop-Location
