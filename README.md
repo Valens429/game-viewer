@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.png" alt="Ren'Py Viewer: analyze and play any Ren'Py visual novel" width="100%">
+</p>
+
 # Ren'Py Viewer
 
 **Analyze and play through any Ren'Py visual novel from its script files.** Point it at a game folder (or a `.zip`) and get

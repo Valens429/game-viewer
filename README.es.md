@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.png" alt="Ren'Py Viewer: analizá y jugá cualquier novela visual de Ren'Py" width="100%">
+</p>
+
 # Ren'Py Viewer
 
 **Analizá y jugá cualquier novela visual de Ren'Py a partir de sus scripts.** Le das la carpeta del juego (o un `.zip`) y te
