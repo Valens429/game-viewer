@@ -1092,7 +1092,7 @@ function VarsPanel({ env, onSet }: { env: Env; onSet: (k: string, v: Py | undefi
   const { data } = useAnalysis();
   const names = useMemo(() => {
     const read = new Set(data.variables.filter((v) => v.reads.length && v.kind !== "define").map((v) => v.name));
-    return [...new Set([...Object.keys(env).filter((k) => read.has(k)), ...read])].sort();
+    return [...new Set([...Object.keys(env).filter((k) => read.has(k)), ...read])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [env, data.variables]);
   return (
     <aside className="player-side">

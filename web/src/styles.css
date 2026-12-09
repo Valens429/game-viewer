@@ -270,7 +270,15 @@ pre.code { margin: 0; white-space: pre-wrap; color: #b6c2d6; background: var(--b
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
-  .sidebar { flex-direction: row; flex-wrap: wrap; height: auto; }
+  .layout { height: auto; min-height: 100vh; }
+  .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; height: auto; overflow: visible; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
+  .sidebar .brand { padding: 4px 6px; }
+  .sidebar .game-title { flex: 1; min-width: 0; border: 0; margin: 0; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar nav { order: 3; flex-basis: 100%; flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+  .sidebar nav a { white-space: nowrap; flex: none; padding: 6px 10px; }
+  .sidebar nav a.active { box-shadow: inset 0 -3px 0 var(--accent); }
+  .sidebar-foot { order: 2; margin: 0; flex-direction: row; }
+  .sidebar-foot button { display: none; }
   .split { flex-direction: column; }
   .split-side { width: 100%; position: static; }
   .script-page { grid-template-columns: 1fr; }
