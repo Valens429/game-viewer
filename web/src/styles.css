@@ -386,3 +386,21 @@ pre.code { margin: 0; white-space: pre-wrap; color: #b6c2d6; background: var(--b
 .lang-switch button { background: transparent; border: none; color: var(--muted, #999); padding: 3px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .lang-switch button.on { background: var(--accent); color: #fff; }
 .home-lang { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+/* RPG Maker: rostro en el cuadro de texto y mapa dibujado en Jugar */
+.textbox.has-face { padding-left: 140px; min-height: 124px; }
+.textbox .face { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 108px; height: 108px; object-fit: contain; image-rendering: pixelated; background-repeat: no-repeat; border-radius: 6px; }
+
+/* Mundo: mapas en miniatura conectados */
+.world { display: flex; flex-direction: column; height: 100vh; }
+.world-bar { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--border, #2a2f3a); }
+.world-bar h2 { margin: 0; font-size: 20px; }
+.world-main { flex: 1; display: flex; min-height: 0; }
+.world-graph { flex: 1; min-width: 0; background: #0d1016; }
+.world-side { width: 400px; overflow-y: auto; overflow-x: hidden; padding: 16px 20px; border-left: 1px solid var(--border, #2a2f3a); }
+.world-side h3 { margin: 0 0 2px; }
+.world-side h4 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #9aa1b1; }
+.world-preview { width: 360px; overflow: hidden; border-radius: 8px; margin: 10px 0 12px; background: #000; }
+.link.block { display: block; text-align: left; padding: 3px 0; }
+.char-avatar.face { background-color: #0d1016; background-repeat: no-repeat; background-position: center; border: 2px solid; image-rendering: pixelated; }
+.textbox.static.has-face { position: relative; }

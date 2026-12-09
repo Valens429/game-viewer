@@ -1,7 +1,7 @@
 """Personajes que el juego arma con LiveComposite / ConditionSwitch / layeredimage."""
 
-from rpyview.analyze import analyze_path
-from rpyview.sprites import parse_image_expr, parse_layeredimages
+from rmview.analyze import analyze_path
+from rmview.sprites import parse_image_expr, parse_layeredimages
 
 SCRIPT = '''
 default aeyes = None
@@ -87,7 +87,7 @@ def test_standalone_poses_grouped_by_prefix(tmp_path):
 
 
 def test_scale_and_transform_wrappers():
-    from rpyview.sprites import parse_image_expr
+    from rmview.sprites import parse_image_expr
     n = parse_image_expr('im.Scale("bg.png", 1920, 1080)')
     assert n == {"k": "xform", "n": {"k": "file", "path": "bg.png"}, "size": [1920, 1080]}
     n = parse_image_expr('Transform("a.png", zoom=2.0)')
@@ -96,7 +96,7 @@ def test_scale_and_transform_wrappers():
 
 
 def test_parse_transforms():
-    from rpyview.sprites import parse_transforms
+    from rmview.sprites import parse_transforms
     t = parse_transforms('''
 transform izq(a=1):
     xalign 0.2 yalign 1.0
@@ -111,19 +111,19 @@ transform pos2:
 
 
 def test_while_speaking_uses_closed_mouth():
-    from rpyview.sprites import parse_image_expr
+    from rmview.sprites import parse_image_expr
     n = parse_image_expr('LiveComposite((10, 10), (0, 0), "a.png", (0, 0), WhileSpeaking("gg", "mouth_talk", "m_closed.png"))')
     assert n["layers"][1]["n"] == {"k": "file", "path": "m_closed.png"}
 
 
 def test_transform_colorize_solid():
-    from rpyview.sprites import parse_image_expr
+    from rmview.sprites import parse_image_expr
     n = parse_image_expr('Transform("images/color.webp", matrixcolor=ColorizeMatrix("#000", "#000"))')
     assert n == {"k": "xform", "n": {"k": "file", "path": "images/color.webp"}, "solid": "#000"}
 
 
 def test_atl_image_first_frame_and_place():
-    from rpyview.sprites import parse_atl_images
+    from rmview.sprites import parse_atl_images
     src = '''image chapter_animated:
     xanchor 1.0 yanchor 0.0 xpos 1148 ypos 493
     "images/chapter_frame1.webp"
@@ -141,7 +141,7 @@ image flicker black:
 
 
 def test_more_displayables():
-    from rpyview.sprites import parse_image_expr as p
+    from rmview.sprites import parse_image_expr as p
     assert p('"#0000cc"') == {"k": "color", "color": "#0000cc"}
     assert p('Solid("#336", xysize=(200, 200))') == {"k": "color", "color": "#336", "size": [200, 200]}
     assert p('Text(_("Hola"), size=30)') == {"k": "text", "text": "Hola"}

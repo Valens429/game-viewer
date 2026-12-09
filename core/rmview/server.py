@@ -1,0 +1,237 @@
+"""API local (FastAPI) y servidor del visor web."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import tempfile
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .analyze import analyze_path
+from .loader import open_game
+from .rmmap import MapViews
+
+WEB_DIST = Path(__file__).parent / "web_dist"
+ID_RE = re.compile(r"^[a-f0-9]{12}$")
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def data_dir() -> Path:
+    base = os.environ.get("RMVIEW_DATA") or (
+        Path(os.environ["LOCALAPPDATA"]) / "rmview" if os.environ.get("LOCALAPPDATA") else Path.home() / ".rmview"
+    )
+    d = Path(base) / "analyses"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+class PathRequest(BaseModel):
+    path: str
+
+
+def _meta(aid: str, ir: dict) -> dict:
+    g, s = ir["game"], ir["stats"]
+    return {
+        "id": aid, "name": g["name"], "version": g.get("version"), "origin": g.get("origin"),
+        "analyzed_at": g.get("analyzed_at"), "words": s["words"], "labels": s["labels"],
+        "menus": s["menus"], "endings": s["endings"],
+        "errors": sum(1 for w in ir["warnings"] if w["level"] == "error"),
+        "source_path": g.get("source_path"),
+    }
+
+
+MEDIA_TYPES = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+    ".avif": "image/avif", ".gif": "image/gif", ".bmp": "image/bmp", ".svg": "image/svg+xml",
+    ".ogg": "audio/ogg", ".opus": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
+    ".flac": "audio/flac", ".m4a": "audio/mp4", ".webm": "video/webm", ".mp4": "video/mp4",
+    ".ogv": "video/ogg", ".ttf": "font/ttf", ".otf": "font/otf",
+}
+
+
+class _AssetCache:
+    """Juegos abiertos para servir imágenes/audio (los últimos 3)."""
+
+    def __init__(self, size: int = 3):
+        self.size = size
+        self.items: dict[str, tuple] = {}
+
+    def get(self, aid: str):
+        if aid in self.items:
+            val = self.items.pop(aid)
+            self.items[aid] = val
+            return val
+        meta_p = data_dir() / f"{aid}.meta.json"
+        try:
+            meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise HTTPException(404, "Análisis no encontrado")
+        if not meta.get("source_path"):
+            raise HTTPException(404, "Las vistas previas solo están disponibles para juegos abiertos por ruta")
+        ir = json.loads(_check_id(aid).read_text(encoding="utf-8"))
+        allowed = set()
+        for files in ir["assets"]["files"].values():
+            allowed.update(files)
+        try:
+            src = open_game(meta["source_path"])
+            src.files()
+        except (FileNotFoundError, ValueError) as exc:
+            raise HTTPException(404, f"El juego ya no está en {meta['source_path']}: {exc}")
+        self.items[aid] = (src, allowed)
+        while len(self.items) > self.size:
+            old = next(iter(self.items))
+            self.items.pop(old)[0].close()
+        return self.items[aid]
+
+    def drop(self, aid: str) -> None:
+        if aid in self.items:
+            self.items.pop(aid)[0].close()
+
+
+def _save(ir: dict) -> dict:
+    aid = uuid.uuid4().hex[:12]
+    d = data_dir()
+    (d / f"{aid}.json").write_text(json.dumps(ir, ensure_ascii=False), encoding="utf-8")
+    meta = _meta(aid, ir)
+    (d / f"{aid}.meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    return meta
+
+
+def _check_id(aid: str) -> Path:
+    if not ID_RE.match(aid):
+        raise HTTPException(404, "Análisis no encontrado")
+    p = data_dir() / f"{aid}.json"
+    if not p.exists():
+        raise HTTPException(404, "Análisis no encontrado")
+    return p
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Ren'Py Viewer", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        # Evita que otra página web use el servidor local (DNS rebinding).
+        host = (request.headers.get("host") or "").rsplit(":", 1)[0]
+        if host and host not in ALLOWED_HOSTS:
+            return PlainTextResponse("Host no permitido", status_code=403)
+        return await call_next(request)
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/api/analyses")
+    def list_analyses():
+        items = []
+        for p in data_dir().glob("*.meta.json"):
+            try:
+                items.append(json.loads(p.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                continue
+        items.sort(key=lambda x: x.get("analyzed_at") or "", reverse=True)
+        return items
+
+    @app.get("/api/analyses/{aid}")
+    def get_analysis(aid: str):
+        return FileResponse(_check_id(aid), media_type="application/json")
+
+    assets = _AssetCache()
+
+    @app.get("/api/analyses/{aid}/asset")
+    def get_asset(aid: str, path: str):
+        _check_id(aid)
+        src, allowed = assets.get(aid)
+        if path not in allowed:  # solo imágenes/audio/video/fuentes del juego analizado
+            raise HTTPException(404, "Archivo no encontrado")
+        try:
+            data = src.read_bytes(path)
+        except (OSError, KeyError) as exc:
+            raise HTTPException(404, f"No se pudo leer: {exc}")
+        ext = os.path.splitext(path)[1].lower()
+        return Response(data, media_type=MEDIA_TYPES.get(ext, "application/octet-stream"),
+                        headers={"Cache-Control": "private, max-age=3600"})
+
+    map_views: dict[str, MapViews] = {}
+
+    @app.get("/api/analyses/{aid}/rmmap/{map_id}")
+    def get_rm_map(aid: str, map_id: int):
+        """RPG Maker: tiles y eventos de un mapa para dibujarlo en Jugar."""
+        _check_id(aid)
+        src, allowed = assets.get(aid)
+        mv = map_views.get(aid)
+        if mv is None or mv.cv.src is not src:
+            if src.engine != "rpgmaker":
+                raise HTTPException(404, "No es un juego de RPG Maker")
+            mv = map_views[aid] = MapViews(src)
+            while len(map_views) > 3:
+                map_views.pop(next(iter(map_views)))
+        view = mv.view(map_id)
+        if view is None:
+            raise HTTPException(404, "Mapa no encontrado")
+        allowed.update(mv.files(view))  # las imágenes del mapa se pueden pedir por /asset
+        return view
+
+    @app.delete("/api/analyses/{aid}")
+    def delete_analysis(aid: str):
+        assets.drop(aid)
+        p = _check_id(aid)
+        p.unlink(missing_ok=True)
+        (p.parent / f"{aid}.meta.json").unlink(missing_ok=True)
+        return {"ok": True}
+
+    @app.post("/api/analyze/path")
+    def analyze_from_path(req: PathRequest):
+        path = req.path.strip().strip('"')
+        if not path:
+            raise HTTPException(400, "Falta la ruta")
+        try:
+            ir = analyze_path(path)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, str(exc))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return _save(ir)
+
+    @app.post("/api/analyze/upload")
+    def analyze_upload(file: UploadFile = File(...)):
+        name = file.filename or "juego.zip"
+        if not name.lower().endswith(".zip"):
+            raise HTTPException(400, "Subí un archivo .zip con el juego")
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
+        try:
+            with tmp:
+                shutil.copyfileobj(file.file, tmp, 1024 * 1024)
+            try:
+                ir = analyze_path(tmp.name, display_name=name)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc))
+            return _save(ir)
+        finally:
+            os.unlink(tmp.name)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception):
+        return JSONResponse({"detail": f"Error interno: {exc}"}, status_code=500)
+
+    if WEB_DIST.is_dir():
+        app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
+    else:
+        @app.get("/")
+        def no_web():
+            return PlainTextResponse(
+                "El visor web no está compilado. Ejecutá `npm run build` dentro de la carpeta web/.")
+
+    return app

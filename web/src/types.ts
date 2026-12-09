@@ -9,7 +9,7 @@ export type Flags = {
 };
 
 export type BodyNode =
-  | { t: "say"; line: number; who: string; text: string; attrs?: string[] | null }
+  | { t: "say"; line: number; who: string; text: string; attrs?: string[] | null; face?: string }
   | { t: "menu"; line: number; id: string; name: string | null; captions: BodyNode[]; choices: BodyChoice[] }
   | { t: "if"; line: number; branches: { cond: string | null; line: number; body: BodyNode[] }[] }
   | { t: "while"; line: number; cond: string; body: BodyNode[] }
@@ -27,6 +27,9 @@ export type BodyChoice = { id: string; text: string; cond: string | null; line: 
 
 export type Label = {
   name: string;
+  /** Nombre para mostrar (RPG Maker: mapa, evento, evento común…). */
+  title?: string | null;
+  kind?: "start" | "map" | "page" | "common" | "troop" | "loop" | "local" | null;
   file: string;
   line: number;
   params: string | null;
@@ -58,6 +61,8 @@ export type Target = { target: string; type: string; conds: string[] };
 
 export type Menu = {
   id: string;
+  /** "map": qué evento del mapa activa el jugador (RPG Maker), no una decisión del guion. */
+  kind?: "choice" | "map";
   name: string | null;
   label: string;
   file: string;
@@ -111,6 +116,8 @@ export type VarLoc = {
 
 export type Variable = {
   name: string;
+  /** Nombre original (RPG Maker: "Interruptor 0003: Puerta abierta"). */
+  title?: string | null;
   kind: "default" | "define" | "persistent" | "implicit";
   default: string | null;
   file: string | null;
@@ -124,6 +131,8 @@ export type GraphNode = {
   kind: "label" | "menu" | "end" | "return" | "dynamic" | "missing";
   label: string;
   title?: string | null;
+  /** RPG Maker: tipo de label (map, page, common…). */
+  rm?: string;
   file: string | null;
   line?: number;
   parent?: string;
@@ -190,6 +199,8 @@ export type SpriteData = {
 export type Analysis = {
   schema: number;
   game: {
+    engine?: "rpgmaker" | "renpy";
+    engine_version?: string | null;
     name: string;
     version: string | null;
     build_name: string | null;
@@ -205,6 +216,9 @@ export type Analysis = {
     dialogue_lines: number;
     reading_minutes: number;
     labels: number;
+    maps?: number;
+    events?: number;
+    common_events?: number;
     menus: number;
     choices: number;
     characters: number;
@@ -219,6 +233,7 @@ export type Analysis = {
   };
   files: {
     path: string;
+    title?: string | null;
     lines: number;
     size: number;
     compiled: boolean;

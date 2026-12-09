@@ -12,7 +12,11 @@ export default function Decisions() {
 
   const menus = useMemo(() => {
     const nq = norm(q.trim());
-    return data.menus.filter((m) => {
+    // primero las que se alcanzan desde el inicio (los menús de debug quedan al final)
+    const unreach = new Set(data.labels.filter((l) => l.flags.unreachable).map((l) => l.name));
+    const ordered = [...data.menus].sort((a, b) => Number(unreach.has(a.label)) - Number(unreach.has(b.label)));
+    return ordered.filter((m) => {
+      if (m.kind === "map") return false; // "explorar el mapa" (RPG Maker) no es una decisión del guion
       if (onlyEffects && !m.choices.some((c) => c.effects.length || c.condition)) return false;
       if (!nq) return true;
       return (

@@ -6,7 +6,8 @@ export function stripTags(text: string): string {
   return text
     .replace(/\{\{/g, "\u0000")
     .replace(/\{[^{}]*\}/g, "")
-    .replace(/\u0000/g, "{");
+    .replace(/\u0000/g, "{")
+    .replace(/\[\[/g, "["); // "[[" es un corchete literal, no una variable
 }
 
 export function minutes(m: number): string {

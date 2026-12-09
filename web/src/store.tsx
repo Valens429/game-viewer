@@ -10,6 +10,8 @@ type Ctx = {
   labels: Map<string, Label>;
   nodes: Map<string, GraphNode>;
   menus: Map<string, Menu>;
+  /** Archivo → nombre para mostrar (RPG Maker: el nombre del mapa). */
+  fileTitles: Map<string, string>;
   link: (tab: string, arg?: string | null) => string;
   go: (tab: string, arg?: string | null) => void;
   /** URL para ver un archivo del juego, o null si no hay vista previa disponible. */
@@ -44,6 +46,7 @@ export function AnalysisProvider({ data, aid, children }: { data: Analysis; aid:
       labels: new Map(data.labels.map((l) => [l.name, l])),
       nodes: new Map(data.graph.nodes.map((n) => [n.id, n])),
       menus: new Map(data.menus.map((m) => [m.id, m])),
+      fileTitles: new Map(data.files.filter((f) => f.title).map((f) => [f.path, f.title as string])),
       link,
       go: (tab, arg) => navigate(link(tab, arg)),
     };
@@ -57,6 +60,18 @@ export function useAnalysis(): Ctx {
   return v;
 }
 
+/** Nombre para mostrar de una label: en RPG Maker, "Pueblo › Mara (página 1)"; en Ren'Py, su nombre. */
+export function labelTitle(ctx: Ctx, name: string | null | undefined): string {
+  if (!name) return "";
+  const l = ctx.labels.get(name);
+  if (!l?.title) return name;
+  if (l.kind === "page" || l.kind === "loop" || l.kind === "local") {
+    const map = ctx.fileTitles.get(l.file);
+    return map ? `${map} › ${l.title}` : l.title;
+  }
+  return l.title;
+}
+
 /** Texto legible para un id de nodo del grafo (label, decisión, final...). */
 export function nodeName(ctx: Ctx, id: string): string {
   const n = ctx.nodes.get(id);
@@ -65,13 +80,15 @@ export function nodeName(ctx: Ctx, id: string): string {
     case "menu":
       return `◆ ${n.label}`;
     case "end":
-      return `${t("Fin")} (${n.parent})`;
+      return `${t("Fin")} (${labelTitle(ctx, n.parent)})`;
     case "return":
-      return `return (${n.parent})`;
+      return `return (${labelTitle(ctx, n.parent)})`;
     case "dynamic":
       return `¿${n.label}?`;
     case "missing":
       return `${n.label} (${t("no existe")})`;
+    case "label":
+      return labelTitle(ctx, n.id);
     default:
       return n.label;
   }

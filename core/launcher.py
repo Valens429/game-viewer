@@ -2,7 +2,7 @@
 import multiprocessing
 import sys
 
-from rpyview.cli import main
+from rmview.cli import main
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()

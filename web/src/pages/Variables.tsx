@@ -13,14 +13,32 @@ const KIND: Record<string, string> = {
   implicit: "sin default",
 };
 
+// RPG Maker: el tipo sale del prefijo del nombre (s3_…, v1_…, ss_m1_e3_A, item2_…)
+const RM_KIND: [RegExp, string][] = [
+  [/^ss_/, "interruptor local"],
+  [/^s\d/, "interruptor"],
+  [/^v\d/, "variable"],
+  [/^item\d/, "ítem"],
+  [/^armadura\d/, "armadura"],
+  [/^arma\d/, "arma"],
+  [/^grupo\d/, "en el grupo"],
+  [/^oro$/, "oro"],
+];
+function rmKind(name: string): string {
+  return RM_KIND.find(([rx]) => rx.test(name))?.[1] ?? "otro";
+}
+
 export default function Variables({ selected }: { selected: string | null }) {
   const { data, go } = useAnalysis();
+  const rm = data.game.engine === "rpgmaker";
+  const kindOf = (v: { name: string; kind: string }) => (rm ? rmKind(v.name) : v.kind);
+  const kinds: Record<string, string> = rm ? Object.fromEntries([...RM_KIND.map(([, k]) => [k, k]), ["otro", "otro"]]) : KIND;
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
 
   const list = useMemo(() => {
     const nq = norm(q.trim());
-    return data.variables.filter((v) => (!kind || v.kind === kind) && (!nq || norm(v.name).includes(nq)));
+    return data.variables.filter((v) => (!kind || kindOf(v) === kind) && (!nq || norm(v.name).includes(nq) || norm(v.title ?? "").includes(nq)));
   }, [data, q, kind]);
 
   return (
@@ -35,7 +53,7 @@ export default function Variables({ selected }: { selected: string | null }) {
         <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Buscar variable…")} />
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="">{t("Todos los tipos")}</option>
-          {Object.entries(KIND).map(([k, v]) => (
+          {Object.entries(kinds).map(([k, v]) => (
             <option key={k} value={k}>
               {t(v)}
             </option>
@@ -61,9 +79,10 @@ export default function Variables({ selected }: { selected: string | null }) {
                 <tr className={`clickable ${selected === v.name ? "open" : ""}`} onClick={() => go("variables", selected === v.name ? null : v.name)}>
                   <td>
                     <code>{v.name}</code>
+                    {rm && v.title && <div className="small muted">{v.title}</div>}
                   </td>
                   <td>
-                    <span className={`pill k-${v.kind}`}>{t(KIND[v.kind])}</span>
+                    <span className={`pill k-${rm ? "default" : v.kind}`}>{t(kinds[kindOf(v)] ?? kindOf(v))}</span>
                   </td>
                   <td>{v.default != null ? <code>{v.default}</code> : <span className="muted">—</span>}</td>
                   <td className="num">{v.writes.length}</td>

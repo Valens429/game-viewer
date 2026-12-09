@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CharName, Empty, FlagPills, MediaCtx, ScriptBody } from "../components";
-import { useAnalysis } from "../store";
+import { labelTitle, useAnalysis } from "../store";
 import { fmt, norm, stripTags } from "../util";
 
 function parseTarget(t: string | null): { label: string | null; line: number | null } {
@@ -11,7 +11,8 @@ function parseTarget(t: string | null): { label: string | null; line: number | n
 }
 
 export default function Script({ target }: { target: string | null }) {
-  const { data, labels, link, assetUrl } = useAnalysis();
+  const ctx = useAnalysis();
+  const { data, labels, link, assetUrl } = ctx;
   const { label: labelName, line } = parseTarget(target);
   const current = (labelName && labels.get(labelName)) || labels.get(data.game.entry ?? "") || data.labels[0];
   const [filter, setFilter] = useState("");
@@ -27,7 +28,7 @@ export default function Script({ target }: { target: string | null }) {
     const nf = norm(filter.trim());
     const g = new Map<string, typeof data.labels>();
     for (const l of data.labels) {
-      if (nf && !norm(l.name).includes(nf)) continue;
+      if (nf && !norm(l.name).includes(nf) && !norm(l.title ?? "").includes(nf)) continue;
       if (!g.has(l.file)) g.set(l.file, []);
       g.get(l.file)!.push(l);
     }
@@ -61,7 +62,7 @@ export default function Script({ target }: { target: string | null }) {
         <div className="label-scroll">
           {groups.map(([file, ls]) => (
             <div key={file}>
-              <div className="file-head">{file}</div>
+              <div className="file-head" title={file}>{ctx.fileTitles.get(file) ?? file}</div>
               {ls.map((l) => (
                 <a
                   key={l.name}
@@ -71,7 +72,7 @@ export default function Script({ target }: { target: string | null }) {
                   <span className="label-dot">
                     {l.flags.start ? "▶" : l.flags.ending ? "🏁" : l.flags.has_menu ? "◆" : l.flags.subroutine ? "↪" : "·"}
                   </span>
-                  {l.name}
+                  <span title={l.name}>{l.title ?? l.name}</span>
                   <span className="muted small right">{l.words ? fmt(l.words) : ""}</span>
                 </a>
               ))}
@@ -133,9 +134,9 @@ export default function Script({ target }: { target: string | null }) {
           ) : (
             <>
               <header className="label-head">
-                <h1>{current.name}</h1>
+                <h1>{labelTitle(ctx, current.name)}</h1>
                 <p className="muted small">
-                  {current.file}:{current.line}
+                  {current.title && <code>{current.name}</code>} {current.file}:{current.line}
                   {current.params && <code> {current.params}</code>} · {t("{n} líneas", { n: fmt(current.lines) })} · {t("{n} palabras", { n: fmt(current.words) })}{" "}
                   <FlagPills flags={current.flags} />
                 </p>

@@ -1,6 +1,6 @@
-from rpyview import model as m
-from rpyview.parser import parse_source
-from rpyview.textutil import decode_string, word_count
+from rmview import model as m
+from rmview.parser import parse_source
+from rmview.textutil import decode_string, word_count
 
 
 def parse(src: str):
@@ -128,8 +128,8 @@ def test_text_helpers():
 
 
 def test_show_at_list_layer_and_tag():
-    from rpyview import model as m
-    from rpyview.parser import parse_source
+    from rmview import model as m
+    from rmview.parser import parse_source
     stmts, _ = parse_source(
         "label a:\n    show eileen happy at left, flip onlayer over as e with dissolve\n    scene black onlayer inventory\n",
         "x.rpy")

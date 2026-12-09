@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 /** Si el guion muestra miniaturas de las imágenes (scene/show) y reproductores de audio. */
 export const MediaCtx = createContext(false);
-import { nodeLabel, nodeName, useAnalysis } from "./store";
+import { labelTitle, nodeLabel, nodeName, useAnalysis } from "./store";
 import type { BodyNode, Flags } from "./types";
 import { stripTags } from "./util";
 
@@ -23,8 +23,8 @@ export function CharName({ id, plain }: { id: string | null; plain?: boolean }) 
 export function LabelLink({ name, line }: { name: string; line?: number }) {
   const ctx = useAnalysis();
   return (
-    <a className="label-link" href={ctx.link("guion", line ? `${name}:${line}` : name)}>
-      {name}
+    <a className="label-link" href={ctx.link("guion", line ? `${name}:${line}` : name)} title={name}>
+      {labelTitle(ctx, name)}
     </a>
   );
 }

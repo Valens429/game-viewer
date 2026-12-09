@@ -4,8 +4,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from rpyview.analyze import analyze_path
-from rpyview.server import create_app
+from rmview.analyze import analyze_path
+from rmview.server import create_app
 
 DEMO = Path(__file__).resolve().parents[2] / "samples" / "demo"
 
@@ -250,7 +250,7 @@ def test_asset_maps():
 # ---- endpoint de assets ----------------------------------------------------
 
 def test_asset_endpoint(tmp_path, monkeypatch):
-    monkeypatch.setenv("RPYVIEW_DATA", str(tmp_path))
+    monkeypatch.setenv("RMVIEW_DATA", str(tmp_path))
     client = TestClient(create_app(), base_url="http://127.0.0.1")
     meta = client.post("/api/analyze/path", json={"path": str(DEMO)}).json()
     aid = meta["id"]

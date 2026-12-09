@@ -14,7 +14,7 @@ import sys
 import types
 import zlib
 
-from rpyview import model as m
+from rmview import model as m
 
 
 def _module(name: str) -> types.ModuleType:

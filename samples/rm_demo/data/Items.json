@@ -1,0 +1,1 @@
+[null, {"id": 1, "name": "Poción", "description": "Cura 50 PV.", "iconIndex": 0, "price": 10, "consumable": true, "itypeId": 1, "note": ""}, {"id": 2, "name": "Llave vieja", "description": "Abre una puerta del bosque.", "iconIndex": 0, "price": 10, "consumable": true, "itypeId": 2, "note": ""}]

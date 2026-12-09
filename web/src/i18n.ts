@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { EN } from "./en";
 
 export type Lang = "es" | "en";
-const KEY = "rpyview.lang";
+const KEY = "rmview.lang";
 
 function initial(): Lang {
   try {

@@ -17,10 +17,12 @@ import Assets from "./pages/Assets";
 import Warnings from "./pages/Warnings";
 import Routes from "./pages/Routes";
 import Player from "./pages/Player";
+import World from "./pages/World";
 import { download, toHtml, toMarkdown } from "./export";
 
 const TABS: { id: string; name: string; icon: string }[] = [
   { id: "resumen", name: "Resumen", icon: "◧" },
+  { id: "mundo", name: "Mundo", icon: "🗺" },
   { id: "mapa", name: "Mapa", icon: "⌘" },
   { id: "decisiones", name: "Decisiones", icon: "◆" },
   { id: "rutas", name: "Rutas", icon: "🏁" },
@@ -83,14 +85,17 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   const errors = data.warnings.filter((w) => w.level !== "info").length;
 
   useEffect(() => {
-    document.title = `${data.game.name} · Ren'Py Viewer`;
+    document.title = `${data.game.name} · RPG Maker Viewer`;
     return () => {
-      document.title = "Ren'Py Viewer";
+      document.title = "RPG Maker Viewer";
     };
   }, [data.game.name]);
 
   let page;
   switch (tab) {
+    case "mundo":
+      page = <World />;
+      break;
     case "mapa":
       page = <MapView focus={arg} />;
       break;
@@ -127,14 +132,14 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
       <aside className="sidebar">
         <a className="brand" href="#/">
           <span className="logo">R</span>
-          <span>Ren'Py Viewer</span>
+          <span>RPG Maker Viewer</span>
         </a>
         <div className="game-title" title={data.game.origin}>
           {data.game.name}
           {data.game.version && <span className="muted"> v{data.game.version}</span>}
         </div>
         <nav>
-          {TABS.map((tb) => (
+          {TABS.filter((tb) => tb.id !== "mundo" || data.game.engine === "rpgmaker").map((tb) => (
             <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>
               <span className="icon">{tb.icon}</span>
               {t(tb.name)}

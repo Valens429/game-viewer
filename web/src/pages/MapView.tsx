@@ -16,7 +16,7 @@ function short(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 
-function display(n: GraphNode): string {
+function display(n: GraphNode, title?: string | null): string {
   switch (n.kind) {
     case "menu":
       return `◆ ${short(n.label, 28)}`;
@@ -29,7 +29,7 @@ function display(n: GraphNode): string {
     case "missing":
       return `✕ ${n.label}`;
     default:
-      return n.label;
+      return title ? short(title, 34) : n.label;
   }
 }
 
@@ -311,7 +311,7 @@ export default function MapView({ focus }: { focus: string | null }) {
     const big = visible.ids.size > 400;
     for (const n of data.graph.nodes) {
       if (!visible.ids.has(n.id)) continue;
-      const label = display(n);
+      const label = display(n, ctx.labels.get(n.id)?.title);
       const cls: string[] = [n.kind];
       if (n.flags?.start) cls.push("start");
       if (n.flags?.ending) cls.push("ending");

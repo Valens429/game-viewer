@@ -4,7 +4,7 @@ __pycache__/
 .pytest_cache/
 node_modules/
 web/dist/
-core/rpyview/web_dist/
+core/rmview/web_dist/
 *.analysis.json
 .claude/
 *.tsbuildinfo

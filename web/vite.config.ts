@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   build: {
-    outDir: "../core/rpyview/web_dist",
+    outDir: "../core/rmview/web_dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
   },

@@ -2,10 +2,54 @@ import { t } from "../i18n";
 import { useMemo, useState } from "react";
 import { Empty, LabelLink } from "../components";
 import { useAnalysis } from "../store";
+import type { BodyNode } from "../types";
 import { fmt, stripTags } from "../util";
+
+/** RPG Maker: el rostro que más usa cada personaje (de los mensajes del guion). */
+function useFaces(): Map<string, string> {
+  const { data } = useAnalysis();
+  return useMemo(() => {
+    const count = new Map<string, Map<string, number>>();
+    const walk = (nodes: BodyNode[]) => {
+      for (const n of nodes) {
+        if (n.t === "say" && n.face) {
+          const m = count.get(n.who) ?? new Map<string, number>();
+          m.set(n.face, (m.get(n.face) ?? 0) + 1);
+          count.set(n.who, m);
+        } else if (n.t === "if") n.branches.forEach((b) => walk(b.body));
+        else if (n.t === "menu") n.choices.forEach((c) => walk(c.body));
+      }
+    };
+    data.labels.forEach((l) => walk(l.body));
+    const out = new Map<string, string>();
+    count.forEach((m, who) => out.set(who, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]));
+    return out;
+  }, [data]);
+}
+
+function Avatar({ face, color, name }: { face?: string; color: string; name: string }) {
+  const { assetUrl } = useAnalysis();
+  const [file, idx] = (face ?? "").split("#");
+  const src = face ? assetUrl(file) : null;
+  if (src) {
+    const i = Number(idx) || 0;
+    const style =
+      idx === undefined
+        ? { backgroundImage: `url("${src}")`, backgroundSize: "contain" }
+        : { backgroundImage: `url("${src}")`, backgroundSize: "400% 200%", backgroundPosition: `${((i % 4) / 3) * 100}% ${Math.floor(i / 4) * 100}%` };
+    return <div className="char-avatar face" style={{ ...style, borderColor: color }} />;
+  }
+  return (
+    <div className="char-avatar" style={{ background: color }}>
+      {(name || "?").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 1).toUpperCase() || "?"}
+    </div>
+  );
+}
 
 export default function Characters({ selected }: { selected: string | null }) {
   const { data, link, chars } = useAnalysis();
+  const faces = useFaces();
+  const rm = data.game.engine === "rpgmaker";
   const [showSilent, setShowSilent] = useState(false);
   const list = data.characters.filter((c) => showSilent || c.lines > 0);
   const totalLines = Math.max(1, data.characters.reduce((a, c) => a + c.lines, 0));
@@ -17,24 +61,34 @@ export default function Characters({ selected }: { selected: string | null }) {
         <header className="page-head">
           <h1>{t("Personajes")}</h1>
           <p className="muted">
-            {t("{n} personajes con diálogo. Los que no tienen", { n: data.stats.characters })} <code>define</code> {t("aparecen como “sin definir”.")}
+            {rm ? (
+              t("{n} personajes con diálogo: los actores de la base de datos y los nombres que aparecen en los mensajes.", { n: data.stats.characters })
+            ) : (
+              <>
+                {t("{n} personajes con diálogo. Los que no tienen", { n: data.stats.characters })} <code>define</code> {t("aparecen como “sin definir”.")}
+              </>
+            )}
           </p>
         </header>
         <label className="check">
           <input type="checkbox" checked={showSilent} onChange={(e) => setShowSilent(e.target.checked)} />{" "}
-          {t("Mostrar personajes definidos que nunca hablan")}
+          {rm ? t("Mostrar actores que nunca hablan") : t("Mostrar personajes definidos que nunca hablan")}
         </label>
         <div className="char-grid">
           {list.map((c) => (
             <a key={c.id} href={link("personajes", c.id)} className={`char-card ${selected === c.id ? "active" : ""}`}>
-              <div className="char-avatar" style={{ background: c.color }}>
-                {(c.name || "?").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 1).toUpperCase() || "?"}
-              </div>
+              <Avatar face={faces.get(c.id)} color={c.color} name={c.name} />
               <div className="char-info">
                 <strong style={{ color: c.color }}>{c.name}</strong>
                 <span className="small muted">
-                  {c.literal ? t("nombre literal") : c.id === "narrator" ? t("narración") : <code>{c.id}</code>}
-                  {!c.defined && ` · ${t("sin definir")}`}
+                  {rm ? (
+                    c.id === "narrator" ? t("narración") : c.literal ? t("nombre en el mensaje") : t("actor {n}", { n: c.id.replace("actor", "") })
+                  ) : (
+                    <>
+                      {c.literal ? t("nombre literal") : c.id === "narrator" ? t("narración") : <code>{c.id}</code>}
+                      {!c.defined && ` · ${t("sin definir")}`}
+                    </>
+                  )}
                   {c.kind === "nvl" && " · NVL"}
                 </span>
                 <div className="bar thin">

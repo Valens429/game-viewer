@@ -12,7 +12,19 @@ export default function Overview() {
   const longest = [...data.labels].sort((a, b) => b.words - a.words).slice(0, 8);
   const maxWords = Math.max(1, ...longest.map((l) => l.words));
 
-  const cards: [string, string, string?][] = [
+  const rm = data.game.engine === "rpgmaker";
+  const cards: [string, string, string?][] = rm
+    ? [
+        [fmt(s.words), t("palabras"), t("~{time} de lectura", { time: minutes(s.reading_minutes) })],
+        [fmt(s.dialogue_lines), t("mensajes")],
+        [fmt(s.menus), t("decisiones"), t("{n} opciones", { n: fmt(s.choices) })],
+        [fmt(s.endings), t("finales")],
+        [fmt(s.maps ?? 0), t("mapas")],
+        [fmt(s.events ?? 0), t("páginas de eventos"), t("{n} eventos comunes", { n: fmt(s.common_events ?? 0) })],
+        [fmt(s.characters), t("personajes que hablan")],
+        [fmt(s.variables), t("interruptores y variables")],
+      ]
+    : [
     [fmt(s.words), t("palabras"), t("~{time} de lectura", { time: minutes(s.reading_minutes) })],
     [fmt(s.dialogue_lines), t("líneas de diálogo")],
     [fmt(s.menus), t("decisiones"), t("{n} opciones", { n: fmt(s.choices) })],
@@ -25,7 +37,7 @@ export default function Overview() {
       t("scripts"),
       s.files_compiled ? t("{n} compilados (.rpyc)", { n: fmt(s.files_compiled) }) : s.archives ? `${s.archives} .rpa` : undefined,
     ],
-  ];
+      ];
 
   return (
     <div className="page">
@@ -33,7 +45,8 @@ export default function Overview() {
         <h1>{data.game.name}</h1>
         <p className="muted">
           {data.game.version && <>{t("Versión")} {data.game.version} · </>}
-          {data.game.renpy_version && <>Ren'Py {data.game.renpy_version} · </>}
+          {rm && <>RPG Maker {data.game.engine_version} · </>}
+          {!rm && data.game.renpy_version && <>Ren'Py {data.game.renpy_version} · </>}
           <span title={data.game.origin}>{data.game.origin}</span> · {t("analizado el")}{" "}
           {new Date(data.game.analyzed_at).toLocaleString(locale())}
         </p>
@@ -113,7 +126,7 @@ export default function Overview() {
         )}
 
         <section className="card">
-          <h2>{t("Escenas más largas")}</h2>
+          <h2>{rm ? t("Eventos con más texto") : t("Escenas más largas")}</h2>
           {longest.map((l) => (
             <div key={l.name} className="bar-row">
               <span className="bar-name">
@@ -133,7 +146,7 @@ export default function Overview() {
             <thead>
               <tr>
                 <th>{t("Archivo")}</th>
-                <th className="num">{t("Labels")}</th>
+                <th className="num">{rm ? t("Eventos") : t("Labels")}</th>
                 <th className="num">{t("Diálogos")}</th>
                 <th className="num">{t("Palabras")}</th>
                 <th className="num">{t("Tamaño")}</th>
@@ -143,6 +156,7 @@ export default function Overview() {
               {data.files.map((f) => (
                 <tr key={f.path}>
                   <td>
+                    {f.title && <strong>{f.title} </strong>}
                     <code>{f.path}</code>
                     {f.compiled && <span className="pill">{t("compilado")}</span>}
                     {f.archive && (

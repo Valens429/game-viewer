@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from fake_renpy import build_rpa, build_rpyc
-from rpyview.analyze import analyze_path
-from rpyview.parser import parse_source
-from rpyview.rpa import RpaError, read_index
-from rpyview.rpyc import RpycError, read_rpyc
-from rpyview.safepickle import loads_ast, loads_data
+from rmview.analyze import analyze_path
+from rmview.parser import parse_source
+from rmview.rpa import RpaError, read_index
+from rmview.rpyc import RpycError, read_rpyc
+from rmview.safepickle import loads_ast, loads_data
 
 DEMO = Path(__file__).resolve().parents[2] / "samples" / "demo" / "game"
 
@@ -97,12 +97,12 @@ def test_bad_files_do_not_stop_analysis(tmp_path):
 
 class _Evil:
     def __reduce__(self):
-        return (exec, ("import builtins; builtins._RPYVIEW_PWNED = True",))
+        return (exec, ("import builtins; builtins._RMVIEW_PWNED = True",))
 
 
 class _EvilSystem:
     def __reduce__(self):
-        return (os.system, ("echo pwned > _rpyview_pwned.txt",))
+        return (os.system, ("echo pwned > _rmview_pwned.txt",))
 
 
 def test_malicious_pickles_never_run(tmp_path, monkeypatch):
@@ -113,8 +113,8 @@ def test_malicious_pickles_never_run(tmp_path, monkeypatch):
             loads_ast(data)  # devuelve un objeto falso, sin ejecutar nada
             with pytest.raises(pickle.UnpicklingError):
                 loads_data(data)
-    assert not hasattr(builtins, "_RPYVIEW_PWNED")
-    assert not (tmp_path / "_rpyview_pwned.txt").exists()
+    assert not hasattr(builtins, "_RMVIEW_PWNED")
+    assert not (tmp_path / "_rmview_pwned.txt").exists()
 
     # Un .rpyc malicioso tampoco ejecuta nada: falla o se lee como datos.
     payload = zlib.compress(pickle.dumps(({}, [_Evil()]), 2))
@@ -122,4 +122,4 @@ def test_malicious_pickles_never_run(tmp_path, monkeypatch):
         read_rpyc(payload, "malo.rpyc")
     except RpycError:
         pass
-    assert not hasattr(builtins, "_RPYVIEW_PWNED")
+    assert not hasattr(builtins, "_RMVIEW_PWNED")

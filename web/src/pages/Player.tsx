@@ -1,6 +1,7 @@
 import { t as tr } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { evalBool, evaluate, execPython, parseDefault, repr, type Env, type Py } from "../pyeval";
+import { RMMapView } from "../rmmap";
 import { BUILTIN_AT, Placed } from "../sprites";
 import { useAnalysis } from "../store";
 import type { BodyChoice, BodyNode, Label } from "../types";
@@ -19,8 +20,8 @@ type Layers = { scene: string | null; sceneAt?: string | null; shows: Shown[] };
 const layerOf = (x: Shown) => x[3] ?? "master";
 
 type Pending =
-  | { t: "say"; who: string | null; color: string | null; text: string; label: string; line: number }
-  | { t: "menu"; caption: string | null; choices: { c: BodyChoice; ok: boolean | null }[]; label: string; line: number }
+  | { t: "say"; who: string | null; color: string | null; text: string; label: string; line: number; face?: string }
+  | { t: "menu"; caption: string | null; capWho?: string | null; capColor?: string | null; capFace?: string; choices: { c: BodyChoice; ok: boolean | null }[]; label: string; line: number }
   | { t: "ask"; cond: string; label: string; line: number; node: BodyNode; branch: number }
   | { t: "jump"; expr: string; guess: string | null; label: string; line: number; call: boolean }
   | { t: "screen"; screen: string; label: string; line: number }
@@ -76,13 +77,16 @@ function clone(s: State): State {
 }
 
 function interpolate(text: string, env: Env): string {
-  return text.replace(/\[([^\[\]]+)\]/g, (m, expr: string) => {
-    try {
-      return repr(evaluate(expr.split("!")[0].split(":")[0], env), true);
-    } catch {
-      return m;
-    }
-  });
+  return text
+    .replace(/\[\[/g, "\u0001")
+    .replace(/\[([^[\]\u0001]+)\]/g, (m, expr: string) => {
+      try {
+        return repr(evaluate(expr.split("!")[0].split(":")[0], env), true);
+      } catch {
+        return m;
+      }
+    })
+    .replace(/\u0001/g, "[[");
 }
 
 class Machine {
@@ -162,18 +166,18 @@ class Machine {
         const narr = !node.who || node.who === "narrator" || node.who === "centered";
         const ch = narr ? null : this.charName(node.who);
         if (ch?.image && node.attrs?.length) this.show(s, `${ch.image} ${node.attrs.join(" ")}`);
-        const text = interpolate(stripTags(node.text), s.env).trim();
+        const text = stripTags(interpolate(node.text, s.env)).trim();
         // pausas del estilo "{w=1}{nw}" o líneas vacías: no hay nada que leer
         if (!text) return false;
         const who = narr ? null : ch?.name ?? node.who;
-        s.pending = { t: "say", who, color: ch?.color ?? null, text, label, line: node.line };
+        s.pending = { t: "say", who, color: ch?.color ?? null, text, label, line: node.line, face: node.face };
         s.log = [...s.log.slice(-300), { who, text }];
         return true;
       }
       case "menu": {
         f.i++;
         const capNode = [...node.captions].reverse().find((c) => c.t === "say");
-        const caption = capNode && capNode.t === "say" ? interpolate(stripTags(capNode.text), s.env) : null;
+        const caption = capNode && capNode.t === "say" ? stripTags(interpolate(capNode.text, s.env)) : null;
         const choices = node.choices.map((c) => {
           if (!c.cond) return { c, ok: true as boolean | null };
           try {
@@ -182,7 +186,11 @@ class Machine {
             return { c, ok: null };
           }
         });
-        s.pending = { t: "menu", caption, choices, label, line: node.line };
+        const capCh = capNode && capNode.t === "say" && capNode.who && capNode.who !== "narrator" ? this.charName(capNode.who) : null;
+        s.pending = {
+          t: "menu", caption, choices, label, line: node.line,
+          capWho: capCh?.name ?? null, capColor: capCh?.color ?? null, capFace: capNode && capNode.t === "say" ? capNode.face : undefined,
+        };
         return true;
       }
       case "if":
@@ -473,9 +481,9 @@ export default function Player({ start }: { start: string | null }) {
   const [history, setHistory] = useState<State[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
-  const muteKey = `rpyview.mute.${data.game.name ?? ""}`;
+  const muteKey = `rmview.mute.${data.game.name ?? ""}`;
   const [muted, setMuted] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(muteKey) ?? "[]")));
-  const [toastsOn, setToastsOn] = useState(() => localStorage.getItem("rpyview.toasts") !== "off");
+  const [toastsOn, setToastsOn] = useState(() => localStorage.getItem("rmview.toasts") !== "off");
   const watch = useMemo(
     () =>
       new Set(
@@ -612,7 +620,7 @@ export default function Player({ start }: { start: string | null }) {
       onMute={mute}
       toastsOn={toastsOn}
       onToggleToasts={() => {
-        localStorage.setItem("rpyview.toasts", toastsOn ? "off" : "on");
+        localStorage.setItem("rmview.toasts", toastsOn ? "off" : "on");
         setToastsOn(!toastsOn);
         setToasts([]);
       }}
@@ -777,6 +785,14 @@ function Stage(props: {
     return () => ro.disconnect();
   }, []);
   const k = Math.min(box.w / W, box.h / H) || 1;
+  // RPG Maker: el mapa donde está pasando (las labels son mapNNN / mapNNN_evE_pK; en eventos comunes
+  // y batallas se queda el último mapa) y el evento que está corriendo, para centrar la vista
+  const isRM = ctx.data.game.engine === "rpgmaker";
+  const curLabel = "label" in p ? p.label : null;
+  const lastMap = useRef<{ map: number; ev: number | null } | null>(null);
+  const mm = curLabel ? /^map(\d+)(?:_ev(\d+))?/.exec(curLabel) : null;
+  if (mm) lastMap.current = { map: Number(mm[1]), ev: mm[2] ? Number(mm[2]) : null };
+  const rmPlace = isRM ? lastMap.current : null;
   const musicFile = state.music ? ctx.audioFile(state.music) : null;
   const musicUrl = musicFile ? ctx.assetUrl(musicFile) : null;
 
@@ -846,14 +862,20 @@ function Stage(props: {
         <div ref={stageRef} className={`stage ${p.t === "say" ? "clickable" : ""}`} onClick={() => p.t === "say" && onNext()}>
           <Toasts items={props.toasts} onDismiss={props.onDismiss} onMute={props.onMute} />
           <div className="stage-canvas" ref={canvasRef} style={{ width: W, height: H, transform: `scale(${k})`, left: (box.w - W * k) / 2, top: (box.h - H * k) / 2 }}>
-            {state.layers.scene && <Placed image={state.layers.scene} at={state.layers.sceneAt} env={state.env} W={W} H={H} />}
+            {rmPlace && (
+              <RMMapView aid={ctx.aid} mapId={rmPlace.map} focus={rmPlace.ev} env={state.env} W={W} H={H} assetUrl={ctx.assetUrl} />
+            )}
+            {state.layers.scene && !(rmPlace && state.layers.scene.startsWith("parallax ")) && (
+              <Placed image={state.layers.scene} at={state.layers.sceneAt} env={state.env} W={W} H={H} />
+            )}
             {orderLayers(state.layers.shows).map(([tag, image, pos, layer]) => (
               <Placed key={`${layer ?? ""}/${tag}`} image={image} at={pos ? (pos.startsWith("at:") ? pos.slice(3) : `pos:${pos}`) : null} env={state.env} W={W} H={H} />
             ))}
           </div>
 
           {p.t === "say" && (
-            <div className="textbox">
+            <div className={`textbox ${p.face ? "has-face" : ""}`}>
+              {p.face && <Face face={p.face} url={ctx.assetUrl} />}
               {p.who && (
                 <div className="who" style={{ color: p.color ?? undefined }}>
                   {p.who}
@@ -866,7 +888,13 @@ function Stage(props: {
 
           {p.t === "menu" && (
             <div className="overlay" onClick={(e) => e.stopPropagation()}>
-              {p.caption && <div className="textbox static"><div className="what">{p.caption}</div></div>}
+              {p.caption && (
+                <div className={`textbox static ${p.capFace ? "has-face" : ""}`}>
+                  {p.capFace && <Face face={p.capFace} url={ctx.assetUrl} />}
+                  {p.capWho && <div className="who" style={{ color: p.capColor ?? undefined }}>{p.capWho}</div>}
+                  <div className="what">{p.caption}</div>
+                </div>
+              )}
               <div className="choices">
                 {p.choices
                   .filter((x) => x.ok !== false || showHidden)
@@ -988,6 +1016,21 @@ function GotoCard({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Rostro de RPG Maker: imagen suelta (XP) o uno de los 8 de una hoja de 4×2 (MV/MZ, "archivo#índice"). */
+function Face({ face, url }: { face: string; url: (p: string) => string | null }) {
+  const [file, idx] = face.split("#");
+  const src = url(file);
+  if (!src) return null;
+  if (idx === undefined) return <img className="face" src={src} alt="" />;
+  const i = Number(idx) || 0;
+  return (
+    <div
+      className="face"
+      style={{ backgroundImage: `url("${src}")`, backgroundSize: "400% 200%", backgroundPosition: `${((i % 4) / 3) * 100}% ${Math.floor(i / 4) * 100}%` }}
+    />
   );
 }
 

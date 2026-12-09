@@ -46,7 +46,7 @@ export default function Home() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text()) as Analysis;
-      if (!data.game || !data.graph) throw new Error(t("El archivo no es un análisis de Ren'Py Viewer"));
+      if (!data.game || !data.graph) throw new Error(t("El archivo no es un análisis de RPG Maker Viewer"));
       const id = `local-${Date.now()}`;
       localAnalyses.set(id, data);
       navigate(href(id, "resumen"));
@@ -61,10 +61,10 @@ export default function Home() {
         <LangSwitch />
       </div>
       <header className="home-head">
-        <span className="logo big">R</span>
+        <span className="logo big">RM</span>
         <div>
-          <h1>Ren'Py Viewer</h1>
-          <p className="muted">{t("Analizá una novela visual: eventos, decisiones, mapa, personajes y todo el texto.")}</p>
+          <h1>RPG Maker Viewer</h1>
+          <p className="muted">{t("Analizá un juego de RPG Maker XP, MV o MZ: mapas, eventos, decisiones, personajes y todo el texto.")}</p>
         </div>
       </header>
 
@@ -80,7 +80,7 @@ export default function Home() {
           <input
             value={path}
             onChange={(e) => setPath(e.target.value)}
-            placeholder={t("Ruta de la carpeta del juego, p. ej. C:\\Juegos\\MiNovela")}
+            placeholder={t("Ruta de la carpeta del juego, p. ej. C:\\Juegos\\MiRPG")}
             disabled={!!busy}
           />
           <button type="submit" disabled={!!busy || !path.trim()}>
@@ -88,7 +88,7 @@ export default function Home() {
           </button>
         </form>
         <p className="hint">
-          {t("Puede ser la carpeta del juego, su carpeta")} <code>game/</code> {t("o un archivo .zip.")}
+          {t("La carpeta donde está el Game.exe, o un archivo .zip.")}
         </p>
 
         <div
@@ -156,8 +156,8 @@ export default function Home() {
         </ul>
       </section>
       <p className="muted small center">
-        {t("Todo se procesa en tu PC y nunca se ejecuta código del juego. Lee scripts")} <code>.rpy</code>, {t("compilados")}{" "}
-        <code>.rpyc</code> {t("y archivos empaquetados")} <code>.rpa</code>.
+        {t("Todo se procesa en tu PC y nunca se ejecuta código del juego. Lee")} <code>Data/*.rxdata</code> {t("y")}{" "}
+        <code>Game.rgssad</code> {t("(XP) y")} <code>data/*.json</code> {t("(MV/MZ), y muestra imágenes y audio aunque estén cifrados.")}
       </p>
     </div>
   );

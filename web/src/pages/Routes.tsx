@@ -1,13 +1,14 @@
 import { t, tServer } from "../i18n";
 import { useState } from "react";
 import { Empty, LabelLink } from "../components";
-import { useAnalysis } from "../store";
+import { labelTitle, useAnalysis } from "../store";
 import type { RouteStep } from "../types";
 import { fmt, stripTags } from "../util";
 
 /** Rutas: qué decisiones llevan a cada final, según la simulación del guion. */
 export default function Routes({ selected }: { selected: string | null }) {
-  const { data, link } = useAnalysis();
+  const ctx = useAnalysis();
+  const { data, link } = ctx;
   const r = data.routes;
   if (!r)
     return (
@@ -97,7 +98,8 @@ export default function Routes({ selected }: { selected: string | null }) {
 }
 
 function EndingCard({ label, open: initial }: { label: string; open: boolean }) {
-  const { data, link } = useAnalysis();
+  const ctx = useAnalysis();
+  const { data, link } = ctx;
   const e = data.routes!.endings.find((x) => x.label === label)!;
   const [open, setOpen] = useState(initial);
   const [more, setMore] = useState(false);
@@ -106,7 +108,7 @@ function EndingCard({ label, open: initial }: { label: string; open: boolean }) 
     <section className="card ending-card" id={`ending-${label}`}>
       <button className="ending-head" onClick={() => setOpen(!open)}>
         <span className="caret">{open ? "▾" : "▸"}</span>
-        <h2>🏁 {label}</h2>
+        <h2>🏁 {labelTitle(ctx, label)}</h2>
         <span className="muted small">
           {e.min_choices === 0
             ? t("sin decisiones")
@@ -144,7 +146,8 @@ function EndingCard({ label, open: initial }: { label: string; open: boolean }) 
 }
 
 function RouteSteps({ steps }: { steps: RouteStep[] }) {
-  const { menus, link } = useAnalysis();
+  const ctx = useAnalysis();
+  const { menus, link } = ctx;
   if (steps.length === 0) return <p className="muted small">{t("Se llega sin tomar ninguna decisión.")}</p>;
   return (
     <ol className="route">
@@ -154,7 +157,7 @@ function RouteSteps({ steps }: { steps: RouteStep[] }) {
           return (
             <li key={i} className="step choice">
               <a href={link("guion", m ? `${m.label}:${m.line}` : s.label)}>
-                <span className="muted small">{s.label}</span> ◆ <b>{stripTags(s.text)}</b>
+                <span className="muted small">{labelTitle(ctx, s.label)}</span> ◆ <b>{stripTags(s.text)}</b>
               </a>
               {s.assumed && <span className="muted small"> ({t("suponiendo")} {s.assumed})</span>}
             </li>
@@ -163,13 +166,13 @@ function RouteSteps({ steps }: { steps: RouteStep[] }) {
         if (s.t === "assume")
           return (
             <li key={i} className="step assume">
-              <span className="muted small">{s.label}</span> {t("suponiendo que")} <code>{s.cond}</code> {t("es")}{" "}
+              <span className="muted small">{labelTitle(ctx, s.label)}</span> {t("suponiendo que")} <code>{s.cond}</code> {t("es")}{" "}
               <b>{s.value ? t("verdadero") : t("falso")}</b>
             </li>
           );
         return (
           <li key={i} className="step screen">
-            <span className="muted small">{s.label}</span> ▦ {t("en la pantalla")} <code>{s.screen}</code> {t("ir a")}{" "}
+            <span className="muted small">{labelTitle(ctx, s.label)}</span> ▦ {t("en la pantalla")} <code>{s.screen}</code> {t("ir a")}{" "}
             <LabelLink name={s.target} />
           </li>
         );

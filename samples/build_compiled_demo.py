@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "core" / "tests"))
 
 from fake_renpy import build_rpa, build_rpyc  # noqa: E402
-from rpyview.parser import parse_source  # noqa: E402
+from rmview.parser import parse_source  # noqa: E402
 
 files = {}
 for f in sorted((ROOT / "demo" / "game").glob("*.rpy")):
