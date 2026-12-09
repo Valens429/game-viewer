@@ -1,7 +1,9 @@
 # Genera dist\RPGMakerViewer.exe (un solo archivo). Requiere la interfaz compilada (web\npm run build).
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+$ErrorActionPreference = "Continue"  # pip escribe avisos en stderr, que en PowerShell 5.1 cortan el script
 & "$root\.venv\Scripts\python" -m pip install -q pyinstaller
+$ErrorActionPreference = "Stop"
 Push-Location "$root\core"
 & "$root\.venv\Scripts\python" -m PyInstaller --noconfirm --onefile --name RPGMakerViewer --paths . `
   --add-data "$root\core\rmview\web_dist;rmview/web_dist" `
