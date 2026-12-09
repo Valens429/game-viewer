@@ -2,7 +2,8 @@
 
 Devuelve las capas de tiles, las imágenes del tileset y, por cada evento, el gráfico de cada página
 con la condición (en Python) que la activa. El dibujo lo hace el navegador (web/src/rmmap.ts).
-Funciona con XP (tiles de 32 px, 7 autotiles) y con MV/MZ (tiles de 48 px, A1–A5 y B–E).
+Funciona con XP (tiles de 32 px, 7 autotiles), con VX Ace (32 px, A1–A5 y B–E, igual que MV) y con
+MV/MZ (48 px, A1–A5 y B–E). En VX los mapas no se dibujan (tiles en otro formato), pero sí los eventos.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ class MapViews:
     def __init__(self, src) -> None:
         self.cv = Converter(src)
         self.lower = {f.lower(): f for f in src.files()}
-        self.xp = bool(self.cv.rgss)
+        self.rgss = self.cv.rgss  # None (MV/MZ), "XP", "VX" o "VX Ace"
+        self.xp = self.rgss == "XP"
+        self.tile = 32 if self.rgss else 48
         self.tilesets = self.cv.load("Tilesets") or []
         self.cache: dict[int, dict | None] = {}
 
@@ -27,7 +30,7 @@ class MapViews:
         """Nombre de imagen sin extensión (como lo guarda el juego) → archivo real."""
         if not name:
             return None
-        base = (f"Graphics/{folder}/" if self.xp else f"img/{folder.lower()}/") + name
+        base = (f"Graphics/{folder}/" if self.rgss else f"img/{folder.lower()}/") + name
         for ext in IMG_EXT:
             f = self.lower.get((base + ext).lower())
             if f:
@@ -52,7 +55,9 @@ class MapViews:
         ts = self.tilesets[ts_id] if 0 <= ts_id < len(self.tilesets) and self.tilesets[ts_id] else {}
         out: dict = {
             "id": map_id, "name": self.cv.map_names.get(map_id, ""), "engine": "XP" if self.xp else "MV",
-            "tile": 32 if self.xp else 48, "width": w, "height": h, "layers": 3 if self.xp else 4,
+            "tile": self.tile, "width": w, "height": h,
+            # MV/MZ: 4 capas de tiles (+ sombras y regiones); VX Ace: 3 (la cuarta son sombras y regiones); VX: no se dibuja
+            "layers": {"XP": 3, "VX Ace": 3, "VX": 0}.get(self.rgss, 4),
             "data": cells,
         }
         if self.xp:
@@ -64,9 +69,10 @@ class MapViews:
             }
             out["panorama"] = self.image("Panoramas", ts.get("panoramaName"))
         else:
+            flags = ts.get("flags") or []
             out["tileset"] = {
                 "images": [self.image("Tilesets", n) for n in (ts.get("tilesetNames") or [])[:9]],
-                "flags": ts.get("flags") or [],
+                "flags": flags.get("data") if isinstance(flags, dict) else flags,
             }
             out["panorama"] = self.image("Parallaxes", data.get("parallaxName")) if data.get("parallaxShow", True) else None
         sysd = self.cv.system

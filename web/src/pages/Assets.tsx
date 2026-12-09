@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Empty, LabelLink } from "../components";
 import { useAnalysis } from "../store";
 import { fmt } from "../util";
+import { MoreMarker, useProgressive } from "../progressive";
 import AssetCharacters from "./AssetCharacters";
 
 export default function Assets() {
@@ -28,6 +29,9 @@ export default function Assets() {
         seen.add(f);
         gallery.push({ name: f.split("/").pop()!.replace(/\.[^.]+$/, ""), file: f });
       }
+  const pg = useProgressive(gallery.length, 48, all);
+  const pgImg = useProgressive(a.images_used.length, 40);
+  const pgAud = useProgressive(a.audio_used.length, 40);
   return (
     <div className="page">
       <header className="page-head">
@@ -48,14 +52,14 @@ export default function Assets() {
         ) : (
           <>
             <div className="gallery">
-              {gallery.slice(0, 600).map((g) => (
+              {gallery.slice(0, pg.count).map((g) => (
                 <figure key={g.file} title={g.file}>
                   <img loading="lazy" src={assetUrl(g.file)!} alt={g.name} />
                   <figcaption>{g.name}</figcaption>
                 </figure>
               ))}
             </div>
-            {gallery.length > 600 && <p className="muted small">{t("Mostrando 600 de {n}.", { n: fmt(gallery.length) })}</p>}
+            {pg.more && <MoreMarker sentinel={pg.sentinel} shown={pg.count} total={gallery.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
             {a.files.image.length > 0 && (
               <button className="link" onClick={() => setAll(!all)}>
                 {all ? t("Solo las que usa el guion") : t("Ver todas las imágenes del juego ({n})", { n: fmt(a.files.image.length) })}
@@ -80,7 +84,7 @@ export default function Assets() {
               </tr>
             </thead>
             <tbody>
-              {a.images_used.map((img) => (
+              {a.images_used.slice(0, pgImg.count).map((img) => (
                 <tr key={img.tag}>
                   <td>
                     <code>{img.tag}</code>
@@ -111,6 +115,7 @@ export default function Assets() {
             </tbody>
           </table>
         )}
+        {pgImg.more && <MoreMarker sentinel={pgImg.sentinel} shown={pgImg.count} total={a.images_used.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
       </section>
 
       <section className="card">
@@ -128,7 +133,7 @@ export default function Assets() {
               </tr>
             </thead>
             <tbody>
-              {a.audio_used.map((s) => (
+              {a.audio_used.slice(0, pgAud.count).map((s) => (
                 <tr key={s.file}>
                   <td>
                     <code>{s.file}</code>
@@ -151,6 +156,7 @@ export default function Assets() {
             </tbody>
           </table>
         )}
+        {pgAud.more && <MoreMarker sentinel={pgAud.sentinel} shown={pgAud.count} total={a.audio_used.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
       </section>
 
       <section className="card">

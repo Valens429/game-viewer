@@ -307,6 +307,25 @@ def encrypt_archive_v1(files: dict[str, bytes]) -> bytes:
     return bytes(out)
 
 
+def encrypt_archive_v3(files: dict[str, bytes], seed: int = 0x1234ABCD) -> bytes:
+    """Arma un Game.rgss3a de VX Ace (lo usan los tests; el formato del índice es el que lee `read_archive_index`)."""
+    key = (seed * 9 + 3) & 0xFFFFFFFF
+    names = [n.replace("/", "\\").encode("utf-8") for n in files]
+    index_size = 8 + 4 + sum(16 + len(n) for n in names) + 16
+    offset = index_size
+    head = bytearray(b"RGSSAD\0\x03" + struct.pack("<I", seed))
+    body = bytearray()
+    for i, (nb, data) in enumerate(zip(names, files.values())):
+        fkey = (0x5EED0000 + i * 7919) & 0xFFFFFFFF
+        head += struct.pack("<4I", offset ^ key, len(data) ^ key, fkey ^ key, len(nb) ^ key)
+        head += bytes(b ^ ((key >> (8 * (j % 4))) & 0xFF) for j, b in enumerate(nb))
+        body += xor_words(data, fkey)
+        offset += len(data)
+    head += struct.pack("<4I", 0 ^ key, 0 ^ key, 0 ^ key, 0 ^ key)
+    assert len(head) == index_size
+    return bytes(head + body)
+
+
 def xor_words(data: bytes, key: int) -> bytes:
     """XOR por palabras (cifrar y descifrar son lo mismo)."""
     pad = (-len(data)) % 4
@@ -375,10 +394,10 @@ def commands_to_mv(cmds: list, version: str) -> list[dict]:
             out.append({"code": 101, "indent": ind, "parameters": ["", 0, 0, 2]})
             out.append({"code": 401, "indent": ind, "parameters": [p[0] if p else ""]})
             continue
-        if code == 301 and version == "XP" and p:
-            p = [0] + p  # XP: [tropa, escapar, perder]; MV: [tipo, tropa, escapar, perder]
-        if code == 122 and version == "XP" and len(p) > 4 and p[3] >= 3:
-            # XP: 3 ítem, 4 actor, 5 enemigo, 6 personaje, 7 otros; MV: 3 = dato del juego
+        if code == 301 and version in ("XP", "VX") and p:
+            p = [0] + p  # XP/VX: [tropa, escapar, perder]; VX Ace y MV: [tipo, tropa, escapar, perder]
+        if code == 122 and version in ("XP", "VX") and len(p) > 4 and p[3] >= 3:
+            # XP/VX: 3 ítem, 4 actor, 5 enemigo, 6 personaje, 7 otros; VX Ace y MV: 3 = dato del juego
             if p[3] == 3:
                 p = p[:3] + [3, 0, p[4]]
             elif p[3] == 7 and p[4] == 2:

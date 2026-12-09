@@ -330,6 +330,7 @@ export const EN: Record<string, string> = {
   "Las vistas previas solo funcionan con juegos abiertos por ruta (carpeta o .zip en tu PC), no con archivos subidos o JSON.": "Previews only work with games opened by path (a folder or .zip on your PC), not with uploaded files or JSON.",
   "El juego no trae imágenes.": "The game has no images.",
   "Mostrando 600 de {n}.": "Showing 600 of {n}.",
+  "Mostrando {shown} de {total}… seguí bajando para ver más.": "Showing {shown} of {total}… keep scrolling for more.",
   "Solo las que usa el guion": "Only the ones the script uses",
   "Ver todas las imágenes del juego ({n})": "Show all the game's images ({n})",
   "Imágenes usadas": "Images used",

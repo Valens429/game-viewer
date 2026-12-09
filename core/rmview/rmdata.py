@@ -363,7 +363,7 @@ class Converter:
         for ext in (".png", ".jpg", ".bmp", ".webp"):
             f = self._lower.get(base + ext)
             if f:
-                return f if self.rgss else f"{f}#{idx}"
+                return f if self.rgss == "XP" else f"{f}#{idx}"  # XP: imagen suelta; VX, VX Ace, MV y MZ: hoja de 4×2 rostros
         return None
 
     # --------------------------------------------------------- condiciones
@@ -947,9 +947,12 @@ class Converter:
                 self.warn(f"El juego trae {n} scripts de Ruby (Scripts{self.ext}). Si alguno cambia cómo se muestran "
                           "los mensajes o agrega sistemas propios, el análisis no lo sigue.", "info",
                           self.path("Scripts"))
-            if self.rgss != "XP":
-                self.warn(f"El soporte de RPG Maker {self.rgss} es experimental: se probó solo con XP y MV/MZ.",
-                          "warning")
+            if self.rgss == "VX":
+                self.warn("En RPG Maker VX los mapas no se dibujan (usa otro formato de tiles); los eventos, "
+                          "decisiones, rutas y textos sí se analizan.", "info")
+            if self.rgss in ("VX", "VX Ace"):
+                self.warn(f"El soporte de RPG Maker {self.rgss} se probó con juegos de ejemplo generados, no con "
+                          "juegos comerciales: si algo no cuadra, avisá.", "info")
         if self.plugin_cmds:
             self.warn(f"{self.plugin_cmds} comandos de plugin: lo que hacen depende del plugin y no se sigue.", "info")
 
