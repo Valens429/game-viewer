@@ -74,7 +74,12 @@ class MapViews:
                 "images": [self.image("Tilesets", n) for n in (ts.get("tilesetNames") or [])[:9]],
                 "flags": flags.get("data") if isinstance(flags, dict) else flags,
             }
-            out["panorama"] = self.image("Parallaxes", data.get("parallaxName")) if data.get("parallaxShow", True) else None
+            pname = data.get("parallaxName") or ""
+            out["panorama"] = self.image("Parallaxes", pname) if data.get("parallaxShow", True) else None
+            # cómo se mueve el fondo (como en MV): "!" = pegado al mapa; con bucle = mosaico a media velocidad;
+            # sin bucle = fijo (en los juegos de "parallax mapping" es el dibujo del mapa entero)
+            out["panoMode"] = ("map" if pname.startswith("!")
+                               else "half" if data.get("parallaxLoopX") or data.get("parallaxLoopY") else "fixed")
         sysd = self.cv.system
         start = None
         if sysd.get("startMapId") == map_id:

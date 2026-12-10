@@ -28,6 +28,8 @@ export type RMMap = {
   data: number[];
   tileset: { image?: string | null; autotiles?: (string | null)[]; priorities?: number[]; images?: (string | null)[]; flags?: number[] };
   panorama: string | null;
+  /** XP y MV con bucle: "half" (mosaico a media velocidad); MV "!": "map" (1:1); MV sin bucle: "fixed" (una vez, en el origen) */
+  panoMode?: "half" | "map" | "fixed";
   start: [number, number] | null;
   player?: { char: string | null; single: boolean; index: number };
   events: RMEvent[];
@@ -307,13 +309,17 @@ export function drawMap(c: CanvasRenderingContext2D, map: RMMap, im: Imgs, env: 
     camY = mh <= H ? (mh - H) / 2 : Math.max(0, Math.min(mh - H, cy - H / 2));
   }
 
-  if (im.pano) {
+  const panoMode = map.panoMode ?? "half";
+  if (im.pano && panoMode === "fixed") {
+    c.drawImage(im.pano, Math.round(-camX), Math.round(-camY));
+  } else if (im.pano) {
     const pat = c.createPattern(im.pano, "repeat");
+    const k = panoMode === "map" ? 1 : 2;
     if (pat) {
       c.save();
-      c.translate(-camX / 2, -camY / 2);
+      c.translate(-camX / k, -camY / k);
       c.fillStyle = pat;
-      c.fillRect(camX / 2, camY / 2, W, H);
+      c.fillRect(camX / k, camY / k, W, H);
       c.restore();
     }
   }
