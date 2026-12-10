@@ -6,8 +6,8 @@
 - vxace_demo_packed: lo mismo dentro de un `Game.rgss3a` cifrado.
 
 Diferencias con MV que se reproducen: el mensaje no tiene cuadro de nombre (el nombre sale del rostro
-o va en la primera línea), el cancelar de las opciones se numera como en XP, la batalla de VX no tiene
-"tipo", no hay comandos de plugin, y los tiles son de 32 px.
+o va en la primera línea), el cancelar de las opciones se numera como en XP, no hay comandos de plugin
+y los tiles son de 32 px.
 
     python samples/build_vx_demo.py
 """
@@ -81,8 +81,6 @@ def commands(cmds: list[dict], ver: str) -> list[Obj]:
         if code == 102:
             cancel = {-2: len(p[0]) + 1, -1: 0}.get(p[1], p[1] + 1)
             p = [p[0], cancel]
-        elif code == 301 and ver == VX:
-            p = p[1:]
         elif code in (356, 357, 657):
             continue
         elif code in AUDIO_CLS:

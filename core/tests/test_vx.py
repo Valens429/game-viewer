@@ -79,3 +79,28 @@ def test_map_view(game):
     assert mara["pages"][0]["char"] == "Graphics/Characters/Actor1.png" and mara["pages"][0]["index"] == 1
     for f in views.files(v):
         assert src.read_bytes(f)
+
+
+def test_battle_troop(game):
+    """VX ya trae [designación, tropa, escapar, perder] como VX Ace: la batalla llama a la tropa 1."""
+    _, _, _, ir = game
+    calls = [n for lb in ir["labels"] for n in lb["body"] if n.get("t") == "call" and n.get("target", "").startswith("troop")]
+    assert calls and all(n["target"] == "troop001" for n in calls)
+
+
+def test_commands_to_mv_por_version():
+    from rmview.rgss import commands_to_mv
+
+    def conv(cmd, ver):
+        return commands_to_mv([{"code": cmd[0], "indent": 0, "parameters": cmd[1]}], ver)
+
+    # batalla: XP no tiene designación; VX y VX Ace sí
+    assert conv((301, [5, True, False]), "XP")[0]["parameters"] == [0, 5, True, False]
+    assert conv((301, [0, 5, True, False]), "VX")[0]["parameters"] == [0, 5, True, False]
+    assert conv((301, [0, 5, True, False]), "VX Ace")[0]["parameters"] == [0, 5, True, False]
+    # XP: 104 (opciones de texto) y 106 (esperar) no son "Seleccionar ítem" ni nada de MV
+    assert conv((104, [2, 0]), "XP") == [] and conv((106, [20]), "XP") == []
+    # XP: 105 "Procesar botón" guarda la tecla en la variable (no es texto desplazable)
+    assert conv((105, [7]), "XP")[0] == {"code": 122, "indent": 0, "parameters": [7, 7, 0, 4, "Input.trigger?"]}
+    # VX Ace: 104 sí es "Seleccionar ítem" y 105 es texto desplazable
+    assert conv((104, [3]), "VX Ace")[0]["code"] == 104 and conv((105, [2, False]), "VX Ace")[0]["code"] == 105

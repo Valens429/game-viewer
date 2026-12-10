@@ -394,8 +394,15 @@ def commands_to_mv(cmds: list, version: str) -> list[dict]:
             out.append({"code": 101, "indent": ind, "parameters": ["", 0, 0, 2]})
             out.append({"code": 401, "indent": ind, "parameters": [p[0] if p else ""]})
             continue
-        if code == 301 and version in ("XP", "VX") and p:
-            p = [0] + p  # XP/VX: [tropa, escapar, perder]; VX Ace y MV: [tipo, tropa, escapar, perder]
+        if code == 301 and version == "XP" and p:
+            p = [0] + p  # XP: [tropa, escapar, perder]; VX, VX Ace y MV: [designación, tropa, escapar, perder]
+        if version == "XP" and code in (104, 106):
+            continue  # XP: 104 = opciones del cuadro de texto, 106 = esperar (en MV el 104 es "Seleccionar ítem")
+        if version == "XP" and code == 105:
+            # XP: "Procesar botón" guarda la tecla en una variable (en MV el 105 es texto desplazable)
+            var = p[0] if p and isinstance(p[0], int) else 0
+            out.append({"code": 122, "indent": ind, "parameters": [var, var, 0, 4, "Input.trigger?"]})
+            continue
         if code == 122 and version in ("XP", "VX") and len(p) > 4 and p[3] >= 3:
             # XP/VX: 3 ítem, 4 actor, 5 enemigo, 6 personaje, 7 otros; VX Ace y MV: 3 = dato del juego
             if p[3] == 3:
