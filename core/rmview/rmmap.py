@@ -23,7 +23,8 @@ class MapViews:
         self.lower = {f.lower(): f for f in src.files()}
         self.rgss = self.cv.rgss  # None (MV/MZ), "XP", "VX" o "VX Ace"
         self.xp = self.rgss == "XP"
-        self.tile = 32 if self.rgss else 48
+        # XP/VX/VX Ace: 32 px; MV: 48 px; MZ: 48 px salvo que el juego elija otro tamaño (System.json → tileSize)
+        self.tile = 32 if self.rgss else int(self.cv.system.get("tileSize") or 48)
         self.tilesets = self.cv.load("Tilesets") or []
         self.cache: dict[int, dict | None] = {}
 
@@ -57,6 +58,8 @@ class MapViews:
         out: dict = {
             "id": map_id, "name": self.cv.map_names.get(map_id, ""), "engine": "XP" if self.xp else "MV",
             "tile": self.tile, "width": w, "height": h,
+            # cuánto se suben los personajes sobre su tile: XP 0, VX y VX Ace 4 px, MV y MZ 6 px
+            "shiftY": 0 if self.xp else 4 if self.rgss else 6,
             # MV/MZ: 4 capas de tiles (+ sombras y regiones); VX Ace: 3 (la cuarta son sombras y regiones); VX: no se dibuja
             "layers": 3 if self.rgss else 4,
             "data": cells,

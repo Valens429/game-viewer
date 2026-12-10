@@ -194,6 +194,18 @@ class Converter:
             return rgss.troops_to_mv(rgss.table_to_mv(data), ver)
         return rgss.table_to_mv(data)
 
+    def ini_rtp(self) -> str | None:
+        """XP: RTP1–RTP3; VX y VX Ace: RTP (el paquete de gráficos estándar que el juego usa)."""
+        rel = self._lower.get("game.ini")
+        if not rel:
+            return None
+        try:
+            text = self.src.read_bytes(rel).decode("utf-8", "replace")
+        except OSError:
+            return None
+        names = re.findall(r"^\s*RTP\d?\s*=\s*(\S.*?)\s*$", text, re.M | re.I)
+        return ", ".join(names) or None
+
     def ini_title(self) -> str | None:
         rel = self._lower.get("game.ini")
         if not rel:
@@ -541,11 +553,15 @@ class Converter:
                     transfer = self.common_transfer_at(cid, known, ctx) or transfer
                 else:
                     self.warn(f"Llamada a un evento común que no existe: {cid}", "warning", ctx.file)
-            elif code == 118:  # Etiqueta
-                out.append(self.stmt(m.Label, ctx, name=self.local_label(ctx, str(p[0] if p else "")),
-                                     title=f"etiqueta {p[0] if p else ''}", kind="local"))
-            elif code == 119:  # Saltar a etiqueta
-                out.append(self.stmt(m.Jump, ctx, target=self.local_label(ctx, str(p[0] if p else ""))))
+            elif code == 118:  # Etiqueta (si se repite en la página, el juego salta siempre a la primera)
+                name = str(p[0] if p else "")
+                if _first_label(cmds, name) == i - 1:
+                    out.append(self.stmt(m.Label, ctx, name=self.local_label(ctx, name),
+                                         title=f"etiqueta {name}", kind="local"))
+            elif code == 119:  # Saltar a etiqueta: sin una etiqueta con ese nombre exacto en la página, no hace nada
+                name = str(p[0] if p else "")
+                if _first_label(cmds, name) is not None:
+                    out.append(self.stmt(m.Jump, ctx, target=self.local_label(ctx, name)))
             elif code == 121:  # Interruptores
                 val = "True" if p[2] == 0 else "False"
                 out.append(self.py(ctx, "\n".join(f"{self.sw(k)} = {val}" for k in range(p[0], p[1] + 1))))
@@ -920,7 +936,7 @@ class Converter:
         if start_map:
             start.block.append(self.stmt(m.Jump, ctx, target=self.map_label(start_map)))
         else:
-            self.warn("System.json no indica el mapa inicial.", "warning", rel)
+            self.warn(f"{rel} no indica el mapa inicial (puede que lo elija un script o un plugin).", "warning", rel)
         stmts.append(start)
         # valores iniciales: al final, porque se juntan mientras se convierten los eventos
         for name, (value, title) in sorted(self.vars.items(), key=lambda kv: _var_order(kv[0])):
@@ -941,6 +957,11 @@ class Converter:
             self.warn(f"{self.scripts} comandos de script ({lang}) no se pueden seguir: si cambian interruptores, "
                       "variables o el mapa, el análisis no lo ve.", "info")
         if self.rgss:
+            rtp = self.ini_rtp()
+            if rtp and not any(f.startswith("graphics/") for f in self._lower):
+                self.warn(f"El juego usa el RTP «{rtp}» (los gráficos estándar de RPG Maker {self.rgss}, que se "
+                          "instalan aparte) y no trae gráficos propios: los mapas y personajes no se pueden dibujar.",
+                          "warning", self._lower.get("game.ini"))
             scripts = self.load("Scripts")
             n = len([s for s in scripts or [] if s])
             if n:
@@ -952,6 +973,14 @@ class Converter:
                           "juegos comerciales: si algo no cuadra, avisá.", "info")
         if self.plugin_cmds:
             self.warn(f"{self.plugin_cmds} comandos de plugin: lo que hacen depende del plugin y no se sigue.", "info")
+
+
+def _first_label(cmds: list[dict], name: str) -> int | None:
+    """Posición de la primera "Etiqueta" con ese nombre exacto (mayúsculas incluidas) en la lista."""
+    for j, c in enumerate(cmds):
+        if (c or {}).get("code") == 118 and str(((c or {}).get("parameters") or [""])[0]) == name:
+            return j
+    return None
 
 
 def _merge_known(known: dict[int, frozenset], states: list[dict[int, frozenset]]) -> None:

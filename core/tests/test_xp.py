@@ -159,3 +159,13 @@ def test_transfer_by_variable_is_resolved():
     # sin valor conocido queda como salto dinámico
     out, _ = cv.block(_cmds((0, 201, [1, 6, 7, 8]), (0, 0, [])), 0, 0, ctx)
     assert out[-1].expression
+
+
+def test_labels_like_the_engine():
+    """Saltar a etiqueta: nombre exacto en la misma página; si no existe no hace nada; repetida, vale la primera."""
+    cv = Converter(open_game(XP))
+    ctx = Ctx(file="Data/Map001.rxdata", base="map001_ev9_p1", exit="map001", map_id=1, ev_id=9, where="x")
+    out, _ = cv.block(_cmds((0, 119, ["Fin"]), (0, 119, ["fin"]), (0, 118, ["Fin"]), (0, 118, ["Fin"]), (0, 0, [])),
+                      0, 0, ctx)
+    assert [type(s).__name__ for s in out] == ["Jump", "Label"]
+    assert out[0].target == out[1].name

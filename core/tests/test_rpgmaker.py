@@ -184,3 +184,21 @@ def test_api_serves_decrypted_images(tmp_path, monkeypatch):
             z.write(f, "data/" + f.name)
     r = client.post("/api/analyze/upload", files={"file": ("j.zip", buf.getvalue(), "application/zip")})
     assert r.status_code == 200, r.text
+
+
+def test_mz_custom_tile_size(tmp_path):
+    """MZ deja elegir el tamaño de tile (System.json → tileSize); sin el dato son 48 px."""
+    import json
+    import shutil
+
+    from rmview.rmmap import MapViews
+
+    assert MapViews(open_game(DEMO)).view(1)["tile"] == 48
+    game = tmp_path / "juego"
+    shutil.copytree(DEMO, game)
+    sysf = game / "data" / "System.json"
+    data = json.loads(sysf.read_text(encoding="utf-8"))
+    data["tileSize"] = 32
+    sysf.write_text(json.dumps(data), encoding="utf-8")
+    v = MapViews(open_game(game)).view(1)
+    assert v["tile"] == 32 and v["shiftY"] == 6
