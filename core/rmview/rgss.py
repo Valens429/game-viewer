@@ -452,7 +452,7 @@ def table_to_mv(rows: Any) -> list:
 
 def system_to_mv(s: dict, title: str | None) -> dict:
     s = dict(s)
-    words = s.get("words") or {}
+    words = s.get("words") or s.get("terms") or {}  # XP: words; VX: terms; VX Ace ya trae currency_unit
     s.setdefault("currencyUnit", words.get("gold") if isinstance(words, dict) else "")
     if not s.get("gameTitle") and title:
         s["gameTitle"] = title

@@ -3,7 +3,8 @@
 Devuelve las capas de tiles, las imágenes del tileset y, por cada evento, el gráfico de cada página
 con la condición (en Python) que la activa. El dibujo lo hace el navegador (web/src/rmmap.ts).
 Funciona con XP (tiles de 32 px, 7 autotiles), con VX Ace (32 px, A1–A5 y B–E, igual que MV) y con
-MV/MZ (48 px, A1–A5 y B–E). En VX los mapas no se dibujan (tiles en otro formato), pero sí los eventos.
+MV/MZ (48 px, A1–A5 y B–E). VX usa los mismos ids que VX Ace, pero las imágenes son siempre
+Graphics/System/TileA1…TileE y la marca de "encima" está en System.rvdata (passages).
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ class MapViews:
             "id": map_id, "name": self.cv.map_names.get(map_id, ""), "engine": "XP" if self.xp else "MV",
             "tile": self.tile, "width": w, "height": h,
             # MV/MZ: 4 capas de tiles (+ sombras y regiones); VX Ace: 3 (la cuarta son sombras y regiones); VX: no se dibuja
-            "layers": {"XP": 3, "VX Ace": 3, "VX": 0}.get(self.rgss, 4),
+            "layers": 3 if self.rgss else 4,
             "data": cells,
         }
         if self.xp:
@@ -69,11 +70,13 @@ class MapViews:
             }
             out["panorama"] = self.image("Panoramas", ts.get("panoramaName"))
         else:
-            flags = ts.get("flags") or []
-            out["tileset"] = {
-                "images": [self.image("Tilesets", n) for n in (ts.get("tilesetNames") or [])[:9]],
-                "flags": flags.get("data") if isinstance(flags, dict) else flags,
-            }
+            if self.rgss == "VX":  # sin Tilesets: imágenes fijas y la marca de "encima" en System
+                flags = self.cv.system.get("passages") or []
+                images = [self.image("System", f"Tile{n}") for n in MV_SETS]
+            else:
+                flags = ts.get("flags") or []
+                images = [self.image("Tilesets", n) for n in (ts.get("tilesetNames") or [])[:9]]
+            out["tileset"] = {"images": images, "flags": flags.get("data") if isinstance(flags, dict) else flags}
             pname = data.get("parallaxName") or ""
             out["panorama"] = self.image("Parallaxes", pname) if data.get("parallaxShow", True) else None
             # cómo se mueve el fondo (como en MV): "!" = pegado al mapa; con bucle = mosaico a media velocidad;

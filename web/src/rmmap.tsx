@@ -245,7 +245,7 @@ function drawSprite(c: CanvasRenderingContext2D, m: RMMap, im: Imgs, s: Sprite, 
         sx = (((s.index % 4) * 3) + (s.pattern % 3)) * fw;
         sy = (Math.floor(s.index / 4) * 4 + row) * fh;
       }
-      const shift = m.engine === "MV" && !s.obj ? 6 : 0;
+      const shift = m.engine === "MV" && !s.obj ? (T === 48 ? 6 : 4) : 0; // MV/MZ: 6 px; VX y VX Ace (32 px): 4 px
       c.drawImage(img, sx, sy, fw, fh, Math.round(px + T / 2 - fw / 2), Math.round(py + T - fh - shift), fw, fh);
     }
   } else if (s.tile > 0) {

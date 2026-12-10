@@ -947,9 +947,6 @@ class Converter:
                 self.warn(f"El juego trae {n} scripts de Ruby (Scripts{self.ext}). Si alguno cambia cómo se muestran "
                           "los mensajes o agrega sistemas propios, el análisis no lo sigue.", "info",
                           self.path("Scripts"))
-            if self.rgss == "VX":
-                self.warn("En RPG Maker VX los mapas no se dibujan (usa otro formato de tiles); los eventos, "
-                          "decisiones, rutas y textos sí se analizan.", "info")
             if self.rgss in ("VX", "VX Ace"):
                 self.warn(f"El soporte de RPG Maker {self.rgss} se probó con juegos de ejemplo generados, no con "
                           "juegos comerciales: si algo no cuadra, avisá.", "info")
