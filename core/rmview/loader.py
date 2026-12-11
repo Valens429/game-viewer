@@ -6,6 +6,9 @@
 - RPG Maker XP / VX / VX Ace: la carpeta del `Game.exe`, con `Data/*.rxdata` (o `.rvdata`, `.rvdata2`)
   sueltos o dentro de `Game.rgssad` / `.rgss2a` / `.rgss3a`, que se leen y descifran en memoria.
 - Ren'Py: la carpeta `game/`, incluyendo lo que hay dentro de los archivos .rpa.
+- GameMaker: la carpeta del juego compilado, con `data.win` (o `game.unx`, `game.ios`, `game.droid`).
+  Sus sprites, fondos, fuentes, texturas y sonidos se muestran como archivos virtuales
+  (`sprites/<nombre>/0.png`, `sounds/<nombre>.ogg`…) que se arman en memoria al pedirlos.
 
 Los .zip y los .rpa se leen en memoria, sin extraer nada al disco.
 """
@@ -13,12 +16,13 @@ Los .zip y los .rpa se leen en memoria, sin extraer nada al disco.
 from __future__ import annotations
 
 import json
+import mmap
 import os
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from . import rgss, rpa
+from . import gmproj, gmwin, rgss, rpa
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".bmp", ".svg"}
 AUDIO_EXT = {".ogg", ".mp3", ".wav", ".opus", ".flac", ".m4a", ".mid", ".midi", ".wma"}
@@ -69,6 +73,10 @@ class GameSource:
         self.archives: list[dict] = []
         self.archive_warnings: list[dict] = []
         self._engine: str = "renpy"
+        self._gm_file: str | None = None
+        self._gm: gmwin.GameMakerData | gmproj.GameMakerProject | None = None
+        self._gm_error: str | None = None
+        self._gm_loose: list[str] = []
 
     # --- a implementar ---
     def _loose_files(self) -> list[str]:
@@ -80,6 +88,11 @@ class GameSource:
     def _loose_size(self, rel: str) -> int:
         return 0
 
+    def _map_loose(self, rel: str):
+        """Contenido de un archivo grande (el data.win): las carpetas lo mapean en memoria sin copiarlo."""
+        with self._open_loose(rel) as fh:
+            return fh.read()
+
     # --- API ---
     def files(self) -> list[str]:
         if self._all is None:
@@ -88,6 +101,13 @@ class GameSource:
             if RM_SYSTEM in loose_set:
                 self._engine = "rpgmaker"
                 self._all = self._rm_files(loose_set)
+                return self._all
+            gm = gm_data_file(loose) or gmproj.project_file(loose)
+            if gm:
+                self._engine = "gamemaker"
+                self._gm_file = gm
+                self._gm_loose = loose
+                self._all = sorted(loose_set | set(self.gm.virtual if self.gm else ()))
                 return self._all
             rgss_archives = [f for f in loose if f.lower().endswith(rgss.ARCHIVE_EXT) and "/" not in f]
             if rgss_archives or any(is_rgss_data(f) for f in loose):
@@ -117,9 +137,44 @@ class GameSource:
 
     @property
     def engine(self) -> str:
-        """"rpgmaker" o "renpy"."""
+        """"rpgmaker", "gamemaker" o "renpy"."""
         self.files()
         return self._engine
+
+    @property
+    def gm(self) -> gmwin.GameMakerData | gmproj.GameMakerProject | None:
+        """GameMaker: el data.win o el proyecto (.yyp) leído (None si no se pudo leer; el motivo queda en
+        `gm_error`). Los dos dan el mismo resumen, las mismas rooms y los mismos archivos virtuales."""
+        if self._all is None and self._gm_file is None:
+            self.files()
+        if self._gm is None and self._gm_file and self._gm_error is None:
+            loose = set(self._gm_loose)
+
+            def open_file(rel: str) -> bytes | None:
+                if rel not in loose:
+                    return None
+                with self._open_loose(rel) as fh:
+                    return fh.read()
+
+            try:
+                if self._gm_file.lower().endswith(gmproj.PROJECT_EXT):
+                    self._gm = gmproj.GameMakerProject(self._gm_file, open_file, self._gm_loose)
+                else:
+                    self._gm = gmwin.GameMakerData(self._map_loose(self._gm_file), self._gm_file, open_file,
+                                                   self._gm_loose)
+            except (gmwin.GmError, gmproj.ProjectError, OSError, ValueError) as exc:
+                self._gm_error = f"No se pudo leer {self._gm_file}: {exc}"
+        return self._gm
+
+    @property
+    def gm_error(self) -> str | None:
+        self.files()
+        return self._gm_error
+
+    def allows(self, rel: str) -> bool:
+        """Archivos que no están en la lista pero se pueden pedir (los demás cuadros de un sprite)."""
+        self.files()
+        return bool(self._gm and self._gm.allows(rel))
 
     def _rgss_files(self, loose: set[str], archives: list[str]) -> list[str]:
         lower = {f.lower() for f in loose}
@@ -182,6 +237,11 @@ class GameSource:
 
     def read_bytes(self, rel: str) -> bytes:
         self.files()  # arma los índices (.rpa, archivos cifrados) si hace falta
+        if self._gm is not None and self._gm.allows(rel):
+            try:
+                return self._gm.read(rel)
+            except (gmwin.GmError, KeyError, IndexError, ValueError, EOFError) as exc:
+                raise OSError(str(exc)) from exc
         enc = self._encrypted.get(rel)
         if enc:
             with self._open_loose(enc) as fh:
@@ -207,6 +267,8 @@ class GameSource:
 
     def size(self, rel: str) -> int:
         self.files()  # arma los índices (.rpa, archivos cifrados) si hace falta
+        if self._gm is not None and rel in self._gm.virtual:
+            return 0
         enc = self._encrypted.get(rel)
         if enc:
             return max(0, self._loose_size(enc) - RM_HEADER_LEN)
@@ -233,6 +295,7 @@ class DirSource(GameSource):
         else:
             self.name = root.name
         self.origin = str(root)
+        self._mmaps: list[mmap.mmap] = []
 
     def _loose_files(self) -> list[str]:
         out = []
@@ -252,6 +315,24 @@ class DirSource(GameSource):
             return (self.game_dir / rel).stat().st_size
         except OSError:
             return 0
+
+    def _map_loose(self, rel: str):
+        with open(self.game_dir / rel, "rb") as fh:
+            try:
+                mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+            except (ValueError, OSError):  # archivo vacío o sin soporte de mmap
+                return fh.read()
+        self._mmaps.append(mm)
+        return mm
+
+    def close(self) -> None:
+        self._gm = None
+        for mm in self._mmaps:
+            try:
+                mm.close()
+            except BufferError:  # todavía hay una vista abierta: se libera sola al recolectarla
+                pass
+        self._mmaps.clear()
 
 
 class ZipSource(GameSource):
@@ -291,7 +372,7 @@ class ZipSource(GameSource):
 def _zip_game_prefix(names: list[str]) -> str:
     """Busca la carpeta del juego dentro del zip (puede estar anidada).
 
-    RPG Maker: la que tiene `data/System.json`. Ren'Py: la carpeta `game/`.
+    RPG Maker: la que tiene `data/System.json`. GameMaker: la del `data.win` (o la del `.yyp`). Ren'Py: la carpeta `game/`.
     """
     rm = [n[: -len(RM_SYSTEM)] for n in names if n == RM_SYSTEM or n.endswith("/" + RM_SYSTEM)]
     for n in names:  # XP / VX / VX Ace: Game.rgssad o Data/System.rxdata
@@ -303,6 +384,10 @@ def _zip_game_prefix(names: list[str]) -> str:
             rm.append(n[: len(n) - len("data/" + base)])
     if rm:
         return min(rm, key=len)
+    gm = [n[: len(n) - len(n.rsplit("/", 1)[-1])] for n in names if n.rsplit("/", 1)[-1].lower() in gmwin.DATA_FILES]
+    gm = gm or [n[: len(n) - len(n.rsplit("/", 1)[-1])] for n in names if n.lower().endswith(gmproj.PROJECT_EXT)]
+    if gm:
+        return min(gm, key=len)
     candidates = set()
     for n in names:
         parts = n.split("/")
@@ -333,7 +418,9 @@ def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameS
             return open_game(p.parent, display_name)
         if p.suffix in (".rpy", ".rpyc", ".rpa"):
             return DirSource(p.parent, p.parent)
-        raise ValueError("El archivo no es un .zip ni un juego de RPG Maker")
+        if p.name.lower() in gmwin.DATA_FILES or p.suffix.lower() in (".yydebug", gmproj.PROJECT_EXT):
+            return open_game(p.parent, display_name)
+        raise ValueError("El archivo no es un .zip ni un juego de RPG Maker o GameMaker")
     if p.name == "data" and (p / "System.json").is_file():
         p = p.parent
     if (p / RM_SYSTEM).is_file():
@@ -345,9 +432,23 @@ def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameS
     if any(f.suffix.lower() in rgss.ARCHIVE_EXT for f in p.iterdir() if f.is_file()) or (
             (p / "Data").is_dir() and any(is_rgss_data("data/" + f.name) for f in (p / "Data").iterdir())):
         return DirSource(p, p)
+    if any(f.name.lower() in gmwin.DATA_FILES for f in p.iterdir() if f.is_file()):
+        return DirSource(p, p)
+    if (p / "assets").is_dir() and any(f.name.lower() in gmwin.DATA_FILES for f in (p / "assets").iterdir()):
+        return DirSource(p, p / "assets")  # Linux / Ubuntu
+    if any(f.suffix.lower() == gmproj.PROJECT_EXT for f in p.iterdir() if f.is_file()):
+        return DirSource(p, p)  # proyecto fuente de GameMaker
     if (p / "game").is_dir():
         return DirSource(p, p / "game")
     return DirSource(p, p)
+
+
+def gm_data_file(files: list[str]) -> str | None:
+    """El data.win (o game.unx…) de un juego de GameMaker, en la raíz de la carpeta."""
+    for f in files:
+        if "/" not in f and f.lower() in gmwin.DATA_FILES:
+            return f
+    return None
 
 
 def classify(rel: str) -> str:

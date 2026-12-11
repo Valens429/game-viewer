@@ -6,8 +6,8 @@
   --line: #2b3343;
   --text: #dde3ee;
   --muted: #8a94a7;
-  --accent: #4f8fe8;
-  --accent2: #7cc0f0;
+  --accent: #7a84c9;
+  --accent2: #aab2e6;
   --ok: #5ad18a;
   --warn: #f0b43c;
   --err: #e35d5d;
@@ -119,7 +119,7 @@ label.check input { margin: 0; }
 .pill.k-persistent { color: var(--sub); }
 .pill.k-define { color: var(--ok); }
 .pill.k-implicit { color: var(--warn); }
-code.cond { background: color-mix(in srgb, var(--accent2) 14%, transparent); color: #b9dcf5; margin-left: 6px; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
+code.cond { background: color-mix(in srgb, var(--accent2) 14%, transparent); color: color-mix(in srgb, var(--accent2) 70%, white); margin-left: 6px; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
 code.effect { background: color-mix(in srgb, var(--ok) 14%, transparent); color: #b4ecc9; margin: 1px 4px 1px 0; display: inline-block; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 1px 9px; font-size: 12px; color: var(--text); }
@@ -412,3 +412,80 @@ pre.code { margin: 0; white-space: pre-wrap; color: #b6c2d6; background: var(--b
 .link.block { display: block; text-align: left; padding: 3px 0; }
 .char-avatar.face { background-color: #0d1016; background-repeat: no-repeat; background-position: center; border: 2px solid; image-rendering: pixelated; }
 .textbox.static.has-face { position: relative; }
+
+/* ---------- GameMaker ---------- */
+.gm-gallery { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.gm-gallery.big { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.gm-gallery img { image-rendering: pixelated; aspect-ratio: 1 / 1; }
+.gm-gallery.big img { aspect-ratio: 4 / 3; }
+.gm-gallery figcaption { color: var(--text); }
+.gm-sub { display: block; color: var(--muted); font-size: 10px; }
+.gm-noimg { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
+.gm-icon { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; vertical-align: middle; margin-right: 6px; }
+.gm-rooms { max-height: 420px; overflow: auto; }
+.gm-count { opacity: .7; font-size: 12px; }
+.gm-world { display: flex; height: 100vh; }
+.gm-world-list { width: 260px; flex-shrink: 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 12px 0 0; }
+.gm-world-list input { margin: 0 12px 8px; }
+.gm-world-list ol { list-style: none; margin: 0; padding: 0 0 20px; overflow: auto; flex: 1; }
+.gm-world-list a { display: block; padding: 3px 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-world-list a:hover { background: var(--panel2); text-decoration: none; }
+.gm-world-list a.active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.gm-world-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; overflow: hidden; }
+.gm-room { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.gm-room .toolbar { margin-bottom: 8px; }
+.gm-layers { font-size: 12px; }
+.gm-room-body { display: flex; gap: 14px; flex: 1; min-height: 0; }
+.gm-canvas-wrap { position: relative; flex: 1; min-width: 0; overflow: auto; background: repeating-conic-gradient(#0003 0 25%, transparent 0 50%) 0 0 / 20px 20px; border-radius: 6px; align-self: stretch; }
+.gm-canvas-wrap canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
+.gm-sel { position: absolute; border: 2px solid #f4d35e; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.gm-inspector { width: 280px; flex-shrink: 0; overflow: auto; padding-bottom: 20px; }
+.gm-inspector th { text-align: left; font-weight: 400; color: var(--muted); }
+.gm-inspector-img { max-width: 100%; max-height: 120px; image-rendering: pixelated; display: block; margin-bottom: 8px; }
+.warn { color: var(--warn); }
+@media (max-width: 1200px) {
+  .gm-room-body { flex-direction: column; }
+  .gm-inspector { width: auto; max-height: 220px; }
+  .gm-world-list { width: 200px; }
+}
+.gm-event { display: inline-block; margin: 0 4px 3px 0; padding: 0 5px; border-radius: 4px; background: var(--panel2); font-size: 11px; }
+
+/* GameMaker: Código */
+.gm-code-list .pad { padding: 0 14px; }
+.gm-code-list li.gm-code-group { padding: 10px 14px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.gm-code-list li.gm-code-owner { padding: 4px 14px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-code-list li.gm-code-owner code { color: var(--text); font-weight: 600; }
+.gm-code-list a.sub { padding-left: 28px; }
+.gm-code { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.gm-code .gm-room-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.gm-code .gm-room-head h2 { margin: 0; font-size: 17px; }
+.gm-code-warn { margin: 4px 0; padding-left: 18px; color: var(--warn, #e0b050); }
+.gm-code-text { flex: 1; overflow: auto; margin: 8px 0 0; padding: 8px 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; line-height: 1.5; tab-size: 4; }
+.gm-code-text .gm-line { display: flex; white-space: pre; }
+.gm-code-text .gm-line:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.gm-code-text .no { flex: 0 0 48px; text-align: right; padding-right: 12px; color: var(--muted); user-select: none; opacity: .6; }
+.tk-k { color: #c792ea; }
+.tk-s { color: #c3e88d; }
+.tk-n { color: #f78c6c; }
+.tk-c { color: #7f8a99; font-style: italic; }
+.tk-f { color: #82aaff; }
+a.gm-event { text-decoration: none; }
+a.gm-event:hover { outline: 1px solid var(--accent); }
+.gm-objects { table-layout: fixed; width: 100%; }
+.gm-objects td, .gm-objects td code { white-space: normal; overflow-wrap: anywhere; }
+
+a.src-ref { color: inherit; text-decoration: underline dotted; }
+a.src-ref:hover { color: var(--accent, #6aa9ff); }
+.gm-dialog { margin-bottom: 18px; }
+.gm-dialog li { padding: 2px 0; }
+
+/* Un tema por motor: rosa para Ren'Py, azul para RPG Maker, rojo para GameMaker (ver engine.ts). */
+:root[data-engine="renpy"] { --accent: #e0508f; --accent2: #f28cb6; }
+:root[data-engine="rpgmaker"] { --accent: #4f8fe8; --accent2: #7cc0f0; }
+:root[data-engine="gamemaker"] { --accent: #e0504a; --accent2: #f28a84; }
+.engine-tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent2); padding: 0 14px 6px; margin-top: -4px; }
+.engine-chips { display: flex; gap: 8px; margin-top: 10px; }
+.chip-engine { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid; }
+.chip-engine.renpy { color: #f28cb6; border-color: #e0508f; background: color-mix(in srgb, #e0508f 14%, transparent); }
+.chip-engine.rpgmaker { color: #7cc0f0; border-color: #4f8fe8; background: color-mix(in srgb, #4f8fe8 14%, transparent); }
+.chip-engine.gamemaker { color: #f28a84; border-color: #e0504a; background: color-mix(in srgb, #e0504a 14%, transparent); }

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 import uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ from pydantic import BaseModel
 from .analyze import analyze_path
 from .loader import open_game
 from .rmmap import MapViews
+from .gmwin import GmError
 
 WEB_DIST = Path(__file__).parent / "web_dist"
 ID_RE = re.compile(r"^[a-f0-9]{12}$")
@@ -150,7 +152,7 @@ def create_app() -> FastAPI:
     def get_asset(aid: str, path: str):
         _check_id(aid)
         src, allowed = assets.get(aid)
-        if path not in allowed:  # solo imágenes/audio/video/fuentes del juego analizado
+        if path not in allowed and not src.allows(path):  # solo imágenes/audio/video/fuentes del juego analizado
             raise HTTPException(404, "Archivo no encontrado")
         try:
             data = src.read_bytes(path)
@@ -178,6 +180,41 @@ def create_app() -> FastAPI:
         if view is None:
             raise HTTPException(404, "Mapa no encontrado")
         allowed.update(mv.files(view))  # las imágenes del mapa se pueden pedir por /asset
+        return view
+
+    @app.get("/api/analyses/{aid}/gmcode")
+    def get_gm_code(aid: str, name: str | None = None):
+        """GameMaker: sin `name`, la lista de bloques de código; con `name`, el código de uno (el .gml del proyecto
+        tal cual o el reconstruido del bytecode)."""
+        _check_id(aid)
+        src, _ = assets.get(aid)
+        gm = src.gm if src.engine == "gamemaker" else None
+        if gm is None:
+            raise HTTPException(404, "No es un juego de GameMaker")
+        try:
+            if name is None:
+                return {"entries": gm.code_list(), "error": getattr(gm, "code_error", None)}
+            out = gm.code_text(name)
+        except (GmError, struct.error, IndexError, ValueError, RecursionError) as exc:
+            raise HTTPException(500, f"No se pudo leer el código {name}: {exc}")
+        if out is None:
+            raise HTTPException(404, "Código no encontrado")
+        return out
+
+    @app.get("/api/analyses/{aid}/gmroom")
+    def get_gm_room(aid: str, name: str):
+        """GameMaker: capas, tiles e instancias de una room para dibujarla en Mundo."""
+        _check_id(aid)
+        src, _ = assets.get(aid)
+        gm = src.gm if src.engine == "gamemaker" else None
+        if gm is None:
+            raise HTTPException(404, "No es un juego de GameMaker")
+        try:
+            view = gm.room(name)
+        except (GmError, struct.error, IndexError, ValueError) as exc:
+            raise HTTPException(500, f"No se pudo leer la room {name}: {exc}")
+        if view is None:
+            raise HTTPException(404, "Room no encontrada")
         return view
 
     @app.delete("/api/analyses/{aid}")

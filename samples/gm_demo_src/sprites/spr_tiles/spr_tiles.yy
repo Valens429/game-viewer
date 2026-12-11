@@ -1,0 +1,16 @@
+{
+  "$GMSprite":"v2",
+  "%Name":"spr_tiles",
+  "bboxMode":0,
+  "collisionKind":1,
+  "frames":[
+    {"$GMSpriteFrame":"v1","%Name":"spr_tiles-0000-0000-0000-000000000000","name":"spr_tiles-0000-0000-0000-000000000000","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
+  ],
+  "height":128,
+  "width":256,
+  "name":"spr_tiles",
+  "origin":9,
+  "resourceType":"GMSprite",
+  "resourceVersion":"2.0",
+  "sequence":{"$GMSequence":"v1","%Name":"spr_tiles","length":1.0,"name":"spr_tiles","playback":1,"playbackSpeed":8.0,"playbackSpeedType":0,"xorigin":0,"yorigin":0,},
+}

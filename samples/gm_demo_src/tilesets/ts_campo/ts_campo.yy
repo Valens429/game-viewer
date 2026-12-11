@@ -1,0 +1,18 @@
+{
+  "$GMTileSet":"v1",
+  "%Name":"ts_campo",
+  "name":"ts_campo",
+  "out_columns":8,
+  "out_tilehborder":2,
+  "out_tilevborder":2,
+  "resourceType":"GMTileSet",
+  "resourceVersion":"2.0",
+  "spriteId":{"name":"spr_tiles","path":"sprites/spr_tiles/spr_tiles.yy",},
+  "tileHeight":32,
+  "tilehsep":0,
+  "tilevsep":0,
+  "tileWidth":32,
+  "tilexoff":0,
+  "tileyoff":0,
+  "tile_count":32,
+}

@@ -1,0 +1,11 @@
+{
+  "$GMSound":"v2",
+  "%Name":"mus_bosque",
+  "audioGroupId":{"name":"audiogroup_default","path":"audiogroups/audiogroup_default",},
+  "compression":1,
+  "name":"mus_bosque",
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "soundFile":"mus_bosque.wav",
+  "volume":0.8,
+}

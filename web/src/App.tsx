@@ -18,7 +18,13 @@ import Warnings from "./pages/Warnings";
 import Routes from "./pages/Routes";
 import Player from "./pages/Player";
 import World from "./pages/World";
+import GmWorld from "./pages/GmWorld";
+import GmCodePage from "./pages/GmCode";
 import { download, toHtml, toMarkdown } from "./export";
+import { APP_NAME, applyEngine, engineName } from "./engine";
+
+/** GameMaker: el código se traduce al modelo del visor (flujo entre rooms, guion, personajes, variables). Falta "Jugar". */
+const GM_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "personajes", "guion", "variables", "codigo", "assets", "avisos"]);
 
 const TABS: { id: string; name: string; icon: string }[] = [
   { id: "resumen", name: "Resumen", icon: "◧" },
@@ -30,6 +36,7 @@ const TABS: { id: string; name: string; icon: string }[] = [
   { id: "personajes", name: "Personajes", icon: "☺" },
   { id: "guion", name: "Guion", icon: "¶" },
   { id: "variables", name: "Variables", icon: "𝑥" },
+  { id: "codigo", name: "Código", icon: "{}" },
   { id: "assets", name: "Assets", icon: "▣" },
   { id: "avisos", name: "Avisos", icon: "!" },
 ]; // los nombres se traducen al mostrarlos
@@ -38,7 +45,8 @@ export default function App() {
   const route = useRoute();
   useLang();
   if (!route.aid) return <Home />;
-  return <Loader aid={route.aid} tab={route.tab} arg={route.arg} />;
+  // key: al cambiar de análisis se arranca de cero (si no, un render mezcla los datos viejos con el id nuevo)
+  return <Loader key={route.aid} aid={route.aid} tab={route.tab} arg={route.arg} />;
 }
 
 function Loader({ aid, tab, arg }: { aid: string; tab: string; arg: string | null }) {
@@ -85,16 +93,21 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   const errors = data.warnings.filter((w) => w.level !== "info").length;
 
   useEffect(() => {
-    document.title = `${data.game.name} · RPG Maker Viewer`;
+    document.title = `${data.game.name} · ${APP_NAME}`;
+    applyEngine(data.game.engine);
     return () => {
-      document.title = "RPG Maker Viewer";
+      document.title = APP_NAME;
+      applyEngine(null);
     };
-  }, [data.game.name]);
+  }, [data.game.name, data.game.engine]);
 
   let page;
   switch (tab) {
     case "mundo":
-      page = <World />;
+      page = data.gamemaker ? <GmWorld room={arg} /> : <World />;
+      break;
+    case "codigo":
+      page = data.gamemaker ? <GmCodePage name={arg} /> : null;
       break;
     case "mapa":
       page = <MapView focus={arg} />;
@@ -131,15 +144,18 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
     <div className="layout">
       <aside className="sidebar">
         <a className="brand" href="#/">
-          <span className="logo">R</span>
-          <span>RPG Maker Viewer</span>
+          <span className="logo">G</span>
+          <span>{APP_NAME}</span>
         </a>
+        <div className="engine-tag">{engineName(data.game.engine)}</div>
         <div className="game-title" title={data.game.origin}>
           {data.game.name}
           {data.game.version && <span className="muted"> v{data.game.version}</span>}
         </div>
         <nav>
-          {TABS.filter((tb) => tb.id !== "mundo" || data.game.engine === "rpgmaker").map((tb) => (
+          {TABS.filter((tb) =>
+            data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && (tb.id !== "mundo" || data.game.engine === "rpgmaker"),
+          ).map((tb) => (
             <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>
               <span className="icon">{tb.icon}</span>
               {t(tb.name)}

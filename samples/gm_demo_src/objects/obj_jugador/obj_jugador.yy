@@ -1,0 +1,15 @@
+{
+  "$GMObject":"",
+  "%Name":"obj_jugador",
+  "eventList":[
+    {"$GMEvent":"v1","%Name":"","collisionObjectId":null,"eventNum":0,"eventType":0,"isDnD":false,"name":"","resourceType":"GMEvent","resourceVersion":"2.0",},
+    {"$GMEvent":"v1","%Name":"","collisionObjectId":null,"eventNum":0,"eventType":3,"isDnD":false,"name":"","resourceType":"GMEvent","resourceVersion":"2.0",},
+  ],
+  "name":"obj_jugador",
+  "parentObjectId":null,
+  "persistent":false,
+  "resourceType":"GMObject",
+  "resourceVersion":"2.0",
+  "spriteId":{"name":"spr_leo_abajo","path":"sprites/spr_leo_abajo/spr_leo_abajo.yy",},
+  "visible":true,
+}

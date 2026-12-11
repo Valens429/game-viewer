@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RPG Maker Viewer · Mirá cómo está hecho cualquier juego de RPG Maker</title>
-<meta name="description" content="RPG Maker Viewer abre cualquier juego de RPG Maker (XP, VX, VX Ace, MV, MZ) y te muestra sus mapas conectados, cada evento, cada decisión, los caminos a cada final y todo el texto. También lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.">
+<title>Game Viewer · Mirá cómo está hecho un juego de Ren'Py, RPG Maker o GameMaker</title>
+<meta name="description" content="Game Viewer abre juegos de Ren'Py, RPG Maker (XP, VX, VX Ace, MV, MZ) y GameMaker y te muestra sus mapas conectados, cada evento, cada decisión, los caminos a cada final y todo el texto. También lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.">
 <link rel="canonical" href="https://rmv.valens429.site/">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="RPG Maker Viewer">
-<meta property="og:description" content="Mapas conectados, eventos, decisiones, rutas a cada final y todo el texto de cualquier juego de RPG Maker.">
+<meta property="og:title" content="Game Viewer">
+<meta property="og:description" content="Mapas conectados, eventos, decisiones, rutas a cada final y todo el texto de juegos de Ren'Py, RPG Maker y GameMaker.">
 <meta property="og:image" content="https://rmv.valens429.site/cover.png">
 <meta property="og:url" content="https://rmv.valens429.site/">
 <meta name="twitter:card" content="summary_large_image">
@@ -122,6 +122,22 @@ h1 em{font-style:normal;color:var(--accent)}
 .restart:hover{border-color:var(--accent)}
 .demo-note{margin-top:14px;font-size:14px;color:var(--muted-d)}
 
+/* tema por motor: rosa Ren'Py, azul RPG Maker, rojo GameMaker */
+:root[data-engine="renpy"]{--accent:#E07A9A;--accent-hi:#F29BB6;--accent-ink:#A8385C;--blue:#F29BB6}
+:root[data-engine="gamemaker"]{--accent:#E0504A;--accent-hi:#F27A74;--accent-ink:#B02F2A;--blue:#F28A84}
+:root[data-engine="renpy"] .engines span,:root[data-engine="renpy"] .feat .ic{background:#F8E3EA}
+:root[data-engine="gamemaker"] .engines span,:root[data-engine="gamemaker"] .feat .ic{background:#FBE1DF}
+.btn-primary,.final{color:#fff}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px}
+.eng{text-align:left;background:#fff;border:2px solid var(--line);border-radius:16px;padding:26px;cursor:pointer;font:inherit;color:inherit;transition:transform .15s,border-color .15s}
+.eng:hover{transform:translateY(-3px)}
+.eng[aria-pressed="true"]{border-color:var(--c)}
+.eng i{display:block;width:14px;height:14px;border-radius:50%;background:var(--c);margin-bottom:14px}
+.eng h3{font-family:var(--display);font-size:20px;margin-bottom:8px}
+.eng p{color:var(--muted);font-size:15px}
+.eng small{display:block;margin-top:12px;font:600 12px var(--mono);color:var(--c)}
+@media(max-width:800px){.trio{grid-template-columns:1fr}}
+
 /* sections */
 section.s{padding:112px 0}
 .kicker{font:700 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:14px}
@@ -143,6 +159,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,3.3vw,2.6re
 .dark .sub{color:var(--muted-d)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px}
 .tabs button{font:600 15px var(--body);color:var(--muted-d);background:transparent;border:1px solid var(--line-d);border-radius:999px;padding:9px 18px;cursor:pointer}
+#etabs{margin-bottom:10px}
 .tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#06142B}
 .shot{margin-top:22px;background:var(--ink-2);border:1px solid var(--line-d);border-radius:18px;padding:10px}
 .shot img{border-radius:10px;aspect-ratio:16/10;width:100%;object-fit:cover;object-position:top left}
@@ -194,7 +211,7 @@ footer .sp{margin-right:auto}
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="favicon.png" alt="" width="34" height="34">RPG Maker Viewer</a>
+    <a class="brand" href="#top"><img src="favicon.png" alt="" width="34" height="34">Game Viewer</a>
     <a class="link" href="#funciones" data-i18n="nav_feats">Funciones</a>
     <a class="link" href="#capturas" data-i18n="nav_shots">Capturas</a>
     <a class="link" href="#como" data-i18n="nav_how">Cómo se usa</a>
@@ -206,11 +223,11 @@ footer .sp{margin-right:auto}
 <main id="top">
 <section class="hero">
   <div class="wrap hero-head">
-    <h1 data-i18n-html="h1">Mirá por dentro<br>cualquier juego de <em>RPG Maker</em>.</h1>
+    <h1 data-i18n-html="h1">Mirá por dentro<br>un juego de <em>Ren'Py, RPG Maker o GameMaker</em>.</h1>
     <div>
-      <p class="lead" data-i18n="lead">RPG Maker Viewer abre un juego de RPG Maker y te muestra cómo se conectan sus mapas, cada evento, cada decisión, el camino a cada final y todo el texto. Y lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.</p>
+      <p class="lead" data-i18n="lead">Game Viewer abre un juego de Ren'Py, RPG Maker o GameMaker (rosa, azul o rojo según el motor) y te muestra cómo se conectan sus mapas, cada evento, cada decisión, el camino a cada final y todo el texto. En RPG Maker lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/Valens429/rpgmaker-viewer/releases/latest/download/RPGMakerViewer.exe">
+        <a class="btn btn-primary" href="https://github.com/Valens429/rpgmaker-viewer/releases/latest/download/GameViewer.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
           <span data-i18n="cta_dl">Descargar para Windows</span></a>
         <a class="btn btn-ghost" href="https://github.com/Valens429/rpgmaker-viewer" data-i18n="cta_gh">Ver en GitHub</a>
@@ -249,6 +266,19 @@ footer .sp{margin-right:auto}
   <p class="wrap demo-note" data-i18n="demo_note">Esto es una simulación hecha para esta página, con gráficos dibujados para el juego de ejemplo. La app hace lo mismo con el juego real: lee sus mapas y eventos y los ejecuta en el navegador.</p>
 </section>
 
+<section class="s" id="motores">
+  <div class="wrap">
+    <p class="kicker" data-i18n="k_eng">Tres motores, una app</p>
+    <h2 data-i18n="h_eng">Detecta el motor y se adapta.</h2>
+    <p class="sub" data-i18n="s_eng">Abrís la carpeta del juego y la app reconoce el motor: cambia los textos, las pestañas y el color. Tocá uno para ver cómo se tiñe esta página.</p>
+    <div class="trio" id="trio">
+      <button class="eng" type="button" data-engine="renpy" style="--c:#E07A9A" aria-pressed="false"><i></i><h3>Ren'Py</h3><p data-i18n="e_renpy">Novelas visuales: scripts .rpy, compilados .rpyc y archivos .rpa. Menús, saltos, personajes y todo el guion.</p><small>.rpy · .rpyc · .rpa</small></button>
+      <button class="eng" type="button" data-engine="rpgmaker" style="--c:#4F8FE8" aria-pressed="true"><i></i><h3>RPG Maker</h3><p data-i18n="e_rm">XP, VX, VX Ace, MV y MZ: mapas dibujados, eventos, decisiones, y un reproductor para ver cada evento.</p><small>XP · VX · VX Ace · MV · MZ</small></button>
+      <button class="eng" type="button" data-engine="gamemaker" style="--c:#E0504A" aria-pressed="false"><i></i><h3>GameMaker</h3><p data-i18n="e_gm">Juegos compilados (data.win) y proyectos .yyp: rooms dibujadas, objetos, y el código GML reconstruido del bytecode.</p><small>data.win · .yyp · GML</small></button>
+    </div>
+  </div>
+</section>
+
 <section class="s" id="funciones">
   <div class="wrap">
     <p class="kicker" data-i18n="k_feats">Funciones</p>
@@ -281,19 +311,12 @@ footer .sp{margin-right:auto}
 <section class="s dark" id="capturas">
   <div class="wrap">
     <p class="kicker" data-i18n="k_shots">Capturas</p>
-    <h2 data-i18n="h_shots">Así se ve con un juego de ejemplo.</h2>
+    <h2 data-i18n="h_shots">Los tres motores, con un juego de ejemplo.</h2>
     <p class="sub" data-i18n-html="s_shots">Un juego corto hecho para probar la herramienta, con gráficos dibujados por código. Está en el repositorio, en <code>samples/</code>, en versión MZ y XP.</p>
-    <div class="tabs" role="tablist" id="tabs">
-      <button role="tab" aria-selected="true" data-shot="world" data-i18n="t_world">Mundo</button>
-      <button role="tab" aria-selected="false" data-shot="play2" data-i18n="t_play">Jugar</button>
-      <button role="tab" aria-selected="false" data-shot="overview" data-i18n="t_over">Resumen</button>
-      <button role="tab" aria-selected="false" data-shot="map" data-i18n="t_map">Mapa</button>
-      <button role="tab" aria-selected="false" data-shot="choices" data-i18n="t_choices">Decisiones</button>
-      <button role="tab" aria-selected="false" data-shot="routes" data-i18n="t_routes">Rutas</button>
-      <button role="tab" aria-selected="false" data-shot="characters" data-i18n="t_chars">Personajes</button>
-    </div>
+    <div class="tabs" role="tablist" id="etabs"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
     <figure class="shot">
-      <img id="shotimg" src="shots/world.png" width="1440" height="900" alt="" loading="lazy">
+      <img id="shotimg" src="shots/rpgmaker-mundo.webp" width="1440" height="900" alt="" loading="lazy">
       <p id="shotcap"></p>
     </figure>
   </div>
@@ -304,7 +327,7 @@ footer .sp{margin-right:auto}
     <p class="kicker" data-i18n="k_how">Cómo se usa</p>
     <h2 data-i18n="h_how">Sin instalar nada.</h2>
     <div class="steps">
-      <div class="step"><h3 data-i18n="st1_t">Descargá el .exe</h3><p data-i18n-html="st1_d">Bajá <code>RPGMakerViewer.exe</code> y hacele doble clic. No necesita Python ni instalación.</p></div>
+      <div class="step"><h3 data-i18n="st1_t">Descargá el .exe</h3><p data-i18n-html="st1_d">Bajá <code>GameViewer.exe</code> y hacele doble clic. No necesita Python ni instalación.</p></div>
       <div class="step"><h3 data-i18n="st2_t">Elegí el juego</h3><p data-i18n-html="st2_d">Se abre en tu navegador. Pegá la ruta de la carpeta del juego (la del <code>Game.exe</code>) o arrastrá un <code>.zip</code>.</p></div>
       <div class="step"><h3 data-i18n="st3_t">Explorá o jugá</h3><p data-i18n="st3_d">Mirá el mundo, buscá un final o jugá desde cualquier evento. Los análisis quedan guardados para la próxima.</p></div>
     </div>
@@ -321,7 +344,8 @@ footer .sp{margin-right:auto}
       <details><summary data-i18n="q3">¿Funciona con juegos empaquetados o cifrados?</summary><p data-i18n="a3">Sí. Abre Game.rgssad, .rgss2a y .rgss3a en memoria y muestra las imágenes cifradas de MV y MZ. No ejecuta código del juego: los scripts de Ruby y los plugins se listan, pero no se corren, así que lo que dependa de ellos se marca en Avisos.</p></details>
       <details><summary data-i18n="q4">¿Puedo caminar por el mapa?</summary><p data-i18n="a4">No, a propósito. El reproductor dibuja el mapa y los eventos y te deja elegir qué evento ejecutar; lo importante es leer y ver cómo cambian las variables, no recorrer el mapa a pie.</p></details>
       <details><summary data-i18n="q5">Windows me avisa que el archivo no es seguro.</summary><p data-i18n="a5">El .exe no está firmado, así que SmartScreen o el antivirus pueden avisar. Tocá «Más información» y «Ejecutar de todas formas». El código está en GitHub si querés revisarlo o compilarlo vos.</p></details>
-      <details><summary data-i18n="q6">¿Y para novelas visuales?</summary><p data-i18n-html="a6">Para juegos de Ren'Py está el proyecto hermano, <a href="https://rv.valens429.site">Ren'Py Viewer</a>.</p></details>
+      <details><summary data-i18n="q6">¿Qué tan bien lee GameMaker?</summary><p data-i18n="a6">Abre juegos compilados (data.win, bytecode 15+) y proyectos .yyp. Dibuja las rooms y reconstruye el código GML del bytecode; lo que no se puede reconstruir queda marcado, nunca inventado. Los juegos compilados con YYC no traen código: solo se ven sus assets y rooms. Los nombres de variables locales y parámetros se pierden al compilar.</p></details>
+      <details><summary data-i18n="q7">¿Y Ren'Py?</summary><p data-i18n="a7">También: lee .rpy, .rpyc y .rpa sin ejecutar nada. Los juegos con pantallas propias o código a medida pueden quedar incompletos y se avisa en la pestaña Avisos.</p></details>
     </div>
   </div>
 </section>
@@ -329,10 +353,10 @@ footer .sp{margin-right:auto}
 <section class="final">
   <div class="wrap">
     <div>
-      <h2 data-i18n="final_h">Abrí tu RPG favorito.</h2>
+      <h2 data-i18n="final_h">Abrí tu juego favorito.</h2>
       <p data-i18n="final_p">Gratis, sin cuenta y sin instalar nada.</p>
     </div>
-    <a class="btn btn-dark" href="https://github.com/Valens429/rpgmaker-viewer/releases/latest/download/RPGMakerViewer.exe">
+    <a class="btn btn-dark" href="https://github.com/Valens429/rpgmaker-viewer/releases/latest/download/GameViewer.exe">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
       <span data-i18n="cta_dl">Descargar para Windows</span></a>
   </div>
@@ -341,10 +365,9 @@ footer .sp{margin-right:auto}
 
 <footer>
   <div class="wrap">
-    <span class="sp">© 2026 <a href="https://valens429.site">Valens429</a> · <span data-i18n="lic">Licencia MIT</span> · <span data-i18n="nt">No está afiliado a los creadores de RPG Maker.</span></span>
+    <span class="sp">© 2026 <a href="https://valens429.site">Valens429</a> · <span data-i18n="lic">Licencia MIT</span> · <span data-i18n="nt">No está afiliado a los creadores de Ren'Py, RPG Maker ni GameMaker.</span></span>
     <a href="https://github.com/Valens429/rpgmaker-viewer">GitHub</a>
     <a href="https://github.com/Valens429/rpgmaker-viewer/releases" data-i18n="releases">Versiones</a>
-    <a href="https://rv.valens429.site">Ren'Py Viewer</a>
     <a href="https://valens429.site" data-i18n="more">Más proyectos</a>
   </div>
 </footer>
@@ -352,10 +375,10 @@ footer .sp{margin-right:auto}
 <script>
 var TXT = {
 es:{
- nav_feats:"Funciones",nav_shots:"Capturas",nav_how:"Cómo se usa",nav_faq:"Preguntas",
- h1:"Mirá por dentro<br>cualquier juego de <em>RPG Maker</em>.",
- lead:"RPG Maker Viewer abre un juego de RPG Maker y te muestra cómo se conectan sus mapas, cada evento, cada decisión, el camino a cada final y todo el texto. Y lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.",
- cta_dl:"Descargar para Windows",cta_gh:"Ver en GitHub",fine:"Un solo .exe · gratis y de código abierto (MIT) · XP, VX, VX Ace, MV y MZ",
+ nav_feats:"Funciones",k_eng:"Tres motores, una app",h_eng:"Detecta el motor y se adapta.",s_eng:"Abrís la carpeta del juego y la app reconoce el motor: cambia los textos, las pestañas y el color. Tocá uno para ver cómo se tiñe esta página.",e_renpy:"Novelas visuales: scripts .rpy, compilados .rpyc y archivos .rpa. Menús, saltos, personajes y todo el guion.",e_rm:"XP, VX, VX Ace, MV y MZ: mapas dibujados, eventos, decisiones, y un reproductor para ver cada evento.",e_gm:"Juegos compilados (data.win) y proyectos .yyp: rooms dibujadas, objetos, y el código GML reconstruido del bytecode.",nav_shots:"Capturas",nav_how:"Cómo se usa",nav_faq:"Preguntas",
+ h1:"Mirá por dentro<br>un juego de <em>Ren'Py, RPG Maker o GameMaker</em>.",
+ lead:"Game Viewer abre un juego de Ren'Py, RPG Maker o GameMaker (rosa, azul o rojo según el motor) y te muestra cómo se conectan sus mapas, cada evento, cada decisión, el camino a cada final y todo el texto. En RPG Maker lo podés jugar en el navegador viendo cómo cambian los interruptores y las variables.",
+ cta_dl:"Descargar para Windows",cta_gh:"Ver en GitHub",fine:"Un solo .exe · gratis y de código abierto (MIT) · Ren'Py, RPG Maker y GameMaker",
  stage_label:"Probalo: un pueblo de ejemplo",vars:"Interruptores y variables",ends:"Finales",restart:"↺ Empezar de nuevo",
  hint:"Hacé clic en Mara, el anciano, el cofre o el pozo",
  demo_note:"Esto es una simulación hecha para esta página, con gráficos dibujados para el juego de ejemplo. La app hace lo mismo con el juego real: lee sus mapas y eventos y los ejecuta en el navegador.",
@@ -370,7 +393,7 @@ es:{
  f7_t:"Personajes",f7_d:"Quién habla más, con su rostro, en qué eventos aparece cada uno y todas sus líneas.",
  f8_t:"Todo el texto",f8_d:"Cada página de cada evento como un guion, con las condiciones a la vista y búsqueda. Exportable a Markdown, HTML/PDF y JSON.",
  f9_t:"Interruptores y variables",f9_d:"Con sus nombres de la base de datos: dónde se cambia y dónde se lee cada interruptor, variable, interruptor local e ítem.",
- k_shots:"Capturas",h_shots:"Así se ve con un juego de ejemplo.",s_shots:"Un juego corto hecho para probar la herramienta, con gráficos dibujados por código. Está en el repositorio, en <code>samples/</code>, en versión MZ y XP.",
+ k_shots:"Capturas",h_shots:"Los tres motores, con un juego de ejemplo.",s_shots:"Un juego corto por motor, hecho para probar la herramienta (gráficos dibujados por código). Están en el repositorio, en <code>samples/</code>.",
  t_world:"Mundo",t_play:"Jugar",t_over:"Resumen",t_map:"Mapa",t_choices:"Decisiones",t_routes:"Rutas",t_chars:"Personajes",
  c_world:"Mundo: cada mapa dibujado y las transferencias que los unen.",
  c_play2:"Jugar: el mapa con sus eventos, el rostro de quien habla y el evento que se está ejecutando.",
@@ -380,7 +403,7 @@ es:{
  c_routes:"Rutas: el camino más corto a cada final, paso por paso.",
  c_characters:"Personajes: actores y nombres de los mensajes, con su rostro y sus líneas.",
  k_how:"Cómo se usa",h_how:"Sin instalar nada.",
- st1_t:"Descargá el .exe",st1_d:"Bajá <code>RPGMakerViewer.exe</code> y hacele doble clic. No necesita Python ni instalación.",
+ st1_t:"Descargá el .exe",st1_d:"Bajá <code>GameViewer.exe</code> y hacele doble clic. No necesita Python ni instalación.",
  st2_t:"Elegí el juego",st2_d:"Se abre en tu navegador. Pegá la ruta de la carpeta del juego (la del <code>Game.exe</code>) o arrastrá un <code>.zip</code>.",
  st3_t:"Explorá o jugá",st3_d:"Mirá el mundo, buscá un final o jugá desde cualquier evento. Los análisis quedan guardados para la próxima.",
  k_faq:"Preguntas",h_faq:"Lo que conviene saber.",
@@ -389,16 +412,16 @@ es:{
  q3:"¿Funciona con juegos empaquetados o cifrados?",a3:"Sí. Abre Game.rgssad, .rgss2a y .rgss3a en memoria y muestra las imágenes cifradas de MV y MZ. No ejecuta código del juego: los scripts de Ruby y los plugins se listan, pero no se corren, así que lo que dependa de ellos se marca en Avisos.",
  q4:"¿Puedo caminar por el mapa?",a4:"No, a propósito. El reproductor dibuja el mapa y los eventos y te deja elegir qué evento ejecutar; lo importante es leer y ver cómo cambian las variables, no recorrer el mapa a pie.",
  q5:"Windows me avisa que el archivo no es seguro.",a5:"El .exe no está firmado, así que SmartScreen o el antivirus pueden avisar. Tocá «Más información» y «Ejecutar de todas formas». El código está en GitHub si querés revisarlo o compilarlo vos.",
- q6:"¿Y para novelas visuales?",a6:"Para juegos de Ren'Py está el proyecto hermano, <a href=\"https://rv.valens429.site\">Ren'Py Viewer</a>.",
- final_h:"Abrí tu RPG favorito.",final_p:"Gratis, sin cuenta y sin instalar nada.",
- lic:"Licencia MIT",nt:"No está afiliado a los creadores de RPG Maker.",releases:"Versiones",more:"Más proyectos",
+ q6:"¿Qué tan bien lee GameMaker?",a6:"Abre juegos compilados (data.win, bytecode 15+) y proyectos .yyp. Dibuja las rooms y reconstruye el código GML del bytecode; lo que no se puede reconstruir queda marcado, nunca inventado. Los juegos compilados con YYC no traen código: solo se ven sus assets y rooms. Los nombres de variables locales y parámetros se pierden al compilar.",q7:"¿Y Ren'Py?",a7:"También: lee .rpy, .rpyc y .rpa sin ejecutar nada. Los juegos con pantallas propias o código a medida pueden quedar incompletos y se avisa en la pestaña Avisos.",
+ final_h:"Abrí tu juego favorito.",final_p:"Gratis, sin cuenta y sin instalar nada.",
+ lic:"Licencia MIT",nt:"No está afiliado a los creadores de Ren'Py, RPG Maker ni GameMaker.",releases:"Versiones",more:"Más proyectos",
  toast_on:"ON",toast_off:"OFF",end_got:"Final desbloqueado",again:"tocá para empezar de nuevo"
 },
 en:{
- nav_feats:"Features",nav_shots:"Screenshots",nav_how:"How it works",nav_faq:"FAQ",
- h1:"See inside<br>any <em>RPG Maker</em> game.",
- lead:"RPG Maker Viewer opens an RPG Maker game and shows you how its maps connect, every event, every choice, the path to each ending and all of its text. You can also play it in your browser and watch the switches and variables change.",
- cta_dl:"Download for Windows",cta_gh:"View on GitHub",fine:"A single .exe · free and open source (MIT) · XP, VX, VX Ace, MV and MZ",
+ nav_feats:"Features",k_eng:"Three engines, one app",h_eng:"It detects the engine and adapts.",s_eng:"Open the game folder and the app recognises the engine: texts, tabs and colour change. Tap one to see this page change colour.",e_renpy:"Visual novels: .rpy scripts, compiled .rpyc and .rpa archives. Menus, jumps, characters and the whole script.",e_rm:"XP, VX, VX Ace, MV and MZ: drawn maps, events, choices, and a player to run each event.",e_gm:"Compiled games (data.win) and .yyp projects: drawn rooms, objects, and GML code reconstructed from the bytecode.",nav_shots:"Screenshots",nav_how:"How it works",nav_faq:"FAQ",
+ h1:"See inside<br>a <em>Ren'Py, RPG Maker or GameMaker</em> game.",
+ lead:"Game Viewer opens a Ren'Py, RPG Maker or GameMaker game (pink, blue or red depending on the engine) and shows you how its maps connect, every event, every choice, the path to each ending and all of its text. RPG Maker games can also be played in your browser while you watch the switches and variables change.",
+ cta_dl:"Download for Windows",cta_gh:"View on GitHub",fine:"A single .exe · free and open source (MIT) · Ren'Py, RPG Maker and GameMaker",
  stage_label:"Try it: a sample town",vars:"Switches and variables",ends:"Endings",restart:"↺ Start over",
  hint:"Click Mara, the old man, the chest or the well",
  demo_note:"This is a simulation made for this page, with art drawn for the sample game. The app does the same with the real game: it reads its maps and events and runs them in your browser.",
@@ -413,7 +436,7 @@ en:{
  f7_t:"Characters",f7_d:"Who talks the most, with their face, which events each one is in, and all of their lines.",
  f8_t:"All the text",f8_d:"Every page of every event as a script, with conditions shown inline and search. Export to Markdown, HTML/PDF and JSON.",
  f9_t:"Switches and variables",f9_d:"With their database names: where each switch, variable, self switch and item is changed and where it is read.",
- k_shots:"Screenshots",h_shots:"Here it is with a sample game.",s_shots:"A short game made to test the tool, with art drawn by code. It's in the repository, under <code>samples/</code>, in MZ and XP versions.",
+ k_shots:"Screenshots",h_shots:"The three engines, with a sample game.",s_shots:"A short game per engine, made to test the tool (art drawn by code). They are in the repository, under <code>samples/</code>.",
  t_world:"World",t_play:"Play",t_over:"Overview",t_map:"Map",t_choices:"Choices",t_routes:"Routes",t_chars:"Characters",
  c_world:"World: every map drawn and the transfers that link them.",
  c_play2:"Play: the map with its events, the speaker's face and the event being run.",
@@ -423,7 +446,7 @@ en:{
  c_routes:"Routes: the shortest path to each ending, step by step.",
  c_characters:"Characters: actors and message names, with their face and lines.",
  k_how:"How it works",h_how:"Nothing to install.",
- st1_t:"Download the .exe",st1_d:"Get <code>RPGMakerViewer.exe</code> and double-click it. No Python, no installer.",
+ st1_t:"Download the .exe",st1_d:"Get <code>GameViewer.exe</code> and double-click it. No Python, no installer.",
  st2_t:"Pick the game",st2_d:"It opens in your browser. Paste the path to the game folder (the one with <code>Game.exe</code>) or drop a <code>.zip</code>.",
  st3_t:"Explore or play",st3_d:"Check the world, look for an ending or play from any event. Analyses are saved for next time.",
  k_faq:"FAQ",h_faq:"Good to know.",
@@ -432,11 +455,17 @@ en:{
  q3:"Does it work with packed or encrypted games?",a3:"Yes. It opens Game.rgssad, .rgss2a and .rgss3a in memory and shows MV and MZ encrypted images. It never runs the game's code: Ruby scripts and plugins are listed but not run, so whatever depends on them is flagged under Warnings.",
  q4:"Can I walk around the map?",a4:"No, on purpose. The player draws the map and its events and lets you pick which event to run; the point is reading and watching the variables change, not walking around.",
  q5:"Windows says the file isn't safe.",a5:"The .exe isn't signed, so SmartScreen or your antivirus may warn you. Click “More info” and “Run anyway”. The code is on GitHub if you want to check it or build it yourself.",
- q6:"What about visual novels?",a6:"For Ren'Py games there's the sister project, <a href=\"https://rv.valens429.site\">Ren'Py Viewer</a>.",
- final_h:"Open your favorite RPG.",final_p:"Free, no account, nothing to install.",
- lic:"MIT License",nt:"Not affiliated with the makers of RPG Maker.",releases:"Releases",more:"More projects",
+ q6:"How well does it read GameMaker?",a6:"It opens compiled games (data.win, bytecode 15+) and .yyp projects. It draws the rooms and rebuilds the GML code from the bytecode; what can't be rebuilt is marked, never invented. Games compiled with YYC carry no code, so only their assets and rooms show. Local variable and parameter names are lost when compiling.",q7:"And Ren'Py?",a7:"That too: it reads .rpy, .rpyc and .rpa without running anything. Games with custom screens or hand-made code may come out incomplete, and the Warnings tab says so.",
+ final_h:"Open your favorite game.",final_p:"Free, no account, nothing to install.",
+ lic:"MIT License",nt:"Not affiliated with the makers of Ren'Py, RPG Maker or GameMaker.",releases:"Releases",more:"More projects",
  toast_on:"ON",toast_off:"OFF",end_got:"Ending unlocked",again:"click to start over"
 }};
+
+function setEngine(e){
+  if(e==="rpgmaker") document.documentElement.removeAttribute("data-engine"); else document.documentElement.setAttribute("data-engine",e);
+  [].forEach.call(document.querySelectorAll("#trio .eng"), function(b){ b.setAttribute("aria-pressed", b.dataset.engine===e ? "true":"false"); });
+}
+[].forEach.call(document.querySelectorAll("#trio .eng"), function(b){ b.addEventListener("click", function(){ setEngine(b.dataset.engine); if(typeof setShot==="function") setShot(shot, b.dataset.engine); }); });
 
 var lang = "es";
 try{ lang = localStorage.getItem("rmv-lang") || ((navigator.language||"es").toLowerCase().indexOf("es")===0 ? "es" : "en"); }catch(e){}
@@ -606,15 +635,39 @@ $("box").addEventListener("click", advance);
 $("box").addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); advance(); } });
 $("restart").addEventListener("click", restart);
 
-/* ---- capturas ---- */
-var shot = "world";
-function setShot(s){
+/* ---- capturas: una serie por motor ---- */
+var SHOTS = {
+  renpy:["resumen","mapa","decisiones","rutas","personajes"],
+  rpgmaker:["resumen","mundo","decisiones","rutas","personajes"],
+  gamemaker:["resumen","mundo","mapa","codigo","decisiones","rutas","personajes"]
+};
+var ENG_NAME = {renpy:"Ren'Py", rpgmaker:"RPG Maker", gamemaker:"GameMaker"};
+var TAB_ES = {resumen:"Resumen",mundo:"Mundo",mapa:"Mapa",codigo:"Código",decisiones:"Decisiones",rutas:"Rutas",personajes:"Personajes"};
+var TAB_EN = {resumen:"Overview",mundo:"World",mapa:"Map",codigo:"Code",decisiones:"Choices",rutas:"Routes",personajes:"Characters"};
+var CAP = {
+  resumen:["Resumen: palabras, decisiones, finales y quién habla más.","Overview: words, choices, endings and who talks the most."],
+  mundo:["Mundo: cada mapa o room dibujado con sus objetos.","World: every map or room drawn with its objects."],
+  mapa:["Mapa: el flujo del juego, con decisiones y finales marcados.","Map: the game's flow, with choices and endings marked."],
+  codigo:["Código: el GML reconstruido del bytecode, con colores.","Code: the GML rebuilt from the bytecode, with highlighting."],
+  decisiones:["Decisiones: condiciones, efectos y a dónde lleva cada opción.","Choices: conditions, effects and where each option leads."],
+  rutas:["Rutas: el camino más corto a cada final.","Routes: the shortest path to each ending."],
+  personajes:["Personajes: líneas y palabras de cada uno.","Characters: lines and words for each one."]
+};
+var shotEng = "rpgmaker", shot = "mundo";
+function setShot(s, eng){
+  if(eng) shotEng = eng;
+  if(SHOTS[shotEng].indexOf(s) < 0) s = SHOTS[shotEng][0];
   shot = s;
-  $("shotimg").src = "shots/"+s+".png"; $("shotimg").alt = T("c_"+s);
-  $("shotcap").textContent = T("c_"+s);
-  [].forEach.call(document.querySelectorAll("#tabs button"), function(b){ b.setAttribute("aria-selected", b.dataset.shot===s ? "true":"false"); });
+  var f = shotEng+"-"+s;
+  $("shotimg").src = "shots/"+f+".webp"; $("shotimg").alt = CAP[s][lang==="es"?0:1];
+  $("shotcap").textContent = ENG_NAME[shotEng]+" · "+CAP[s][lang==="es"?0:1];
+  var names = lang==="es" ? TAB_ES : TAB_EN;
+  $("etabs").innerHTML = Object.keys(SHOTS).map(function(e){ return '<button role="tab" aria-selected="'+(e===shotEng)+'" data-eng="'+e+'">'+ENG_NAME[e]+'</button>'; }).join("");
+  $("tabs").innerHTML = SHOTS[shotEng].map(function(t){ return '<button role="tab" aria-selected="'+(t===s)+'" data-shot="'+t+'">'+names[t]+'</button>'; }).join("");
+  setEngine(shotEng);
+  [].forEach.call(document.querySelectorAll("#etabs button"), function(b){ b.addEventListener("click", function(){ setShot(shot, b.dataset.eng); }); });
+  [].forEach.call(document.querySelectorAll("#tabs button"), function(b){ b.addEventListener("click", function(){ setShot(b.dataset.shot); }); });
 }
-[].forEach.call(document.querySelectorAll("#tabs button"), function(b){ b.addEventListener("click", function(){ setShot(b.dataset.shot); }); });
 
 /* ---- idioma ---- */
 function applyLang(){

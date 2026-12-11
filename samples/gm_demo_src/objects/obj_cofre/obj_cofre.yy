@@ -1,0 +1,14 @@
+{
+  "$GMObject":"",
+  "%Name":"obj_cofre",
+  "eventList":[
+    {"$GMEvent":"v1","%Name":"","collisionObjectId":{"name":"obj_jugador","path":"objects/obj_jugador/obj_jugador.yy",},"eventNum":0,"eventType":4,"isDnD":false,"name":"","resourceType":"GMEvent","resourceVersion":"2.0",},
+  ],
+  "name":"obj_cofre",
+  "parentObjectId":null,
+  "persistent":false,
+  "resourceType":"GMObject",
+  "resourceVersion":"2.0",
+  "spriteId":{"name":"spr_cofre","path":"sprites/spr_cofre/spr_cofre.yy",},
+  "visible":true,
+}

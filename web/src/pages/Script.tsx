@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CharName, Empty, FlagPills, MediaCtx, ScriptBody } from "../components";
+import { CharName, Empty, FlagPills, MediaCtx, ScriptBody, SrcRef } from "../components";
 import { labelTitle, useAnalysis } from "../store";
 import { fmt, norm, stripTags } from "../util";
 
@@ -122,7 +122,7 @@ export default function Script({ target }: { target: string | null }) {
               {results.slice(0, 500).map((d, i) => (
                 <a key={i} className="result" href={link("guion", `${d.label}:${d.line}`)} onClick={() => setQ("")}>
                   <span className="small muted">
-                    {d.label} · {d.file}:{d.line}
+                    {d.label} · <SrcRef file={d.file} line={d.line} />
                   </span>
                   <span>
                     {d.kind === "choice" ? <span className="pill menu">{t("opción")}</span> : d.who && d.who !== "narrator" && <><CharName id={d.who} plain />: </>}
@@ -136,7 +136,7 @@ export default function Script({ target }: { target: string | null }) {
               <header className="label-head">
                 <h1>{labelTitle(ctx, current.name)}</h1>
                 <p className="muted small">
-                  {current.title && <code>{current.name}</code>} {current.file}:{current.line}
+                  {current.title && <code>{current.name}</code>} <SrcRef file={current.file} line={current.line} />
                   {current.params && <code> {current.params}</code>} · {t("{n} líneas", { n: fmt(current.lines) })} · {t("{n} palabras", { n: fmt(current.words) })}{" "}
                   <FlagPills flags={current.flags} />
                 </p>

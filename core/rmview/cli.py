@@ -68,7 +68,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     url = f"http://{args.host}:{port}"
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-    print(f"RPG Maker Viewer en {url}  (Ctrl+C para salir)")
+    print(f"Game Viewer en {url}  (Ctrl+C para salir)")
     uvicorn.run(create_app(), host=args.host, port=port, log_level="warning")
     return 0
 

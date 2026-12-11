@@ -695,7 +695,8 @@ class Simulator:
         key = (src, mode)
         if key not in self._ast_cache:
             try:
-                self._ast_cache[key] = ast.parse(src.strip() if mode == "eval" else src, mode=mode)
+                code = pyexpr.py_source(src)
+                self._ast_cache[key] = ast.parse(code.strip() if mode == "eval" else code, mode=mode)
             except (SyntaxError, ValueError):
                 self._ast_cache[key] = None
         return self._ast_cache[key]

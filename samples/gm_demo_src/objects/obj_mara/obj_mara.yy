@@ -1,0 +1,14 @@
+{
+  "$GMObject":"",
+  "%Name":"obj_mara",
+  "eventList":[
+    {"$GMEvent":"v1","%Name":"","collisionObjectId":null,"eventNum":0,"eventType":0,"isDnD":false,"name":"","resourceType":"GMEvent","resourceVersion":"2.0",},
+  ],
+  "name":"obj_mara",
+  "parentObjectId":null,
+  "persistent":false,
+  "resourceType":"GMObject",
+  "resourceVersion":"2.0",
+  "spriteId":{"name":"spr_mara","path":"sprites/spr_mara/spr_mara.yy",},
+  "visible":true,
+}

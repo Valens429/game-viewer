@@ -5,8 +5,14 @@ import { useAnalysis } from "../store";
 import { fmt } from "../util";
 import { MoreMarker, useProgressive } from "../progressive";
 import AssetCharacters from "./AssetCharacters";
+import { GmAssets } from "./GameMaker";
 
 export default function Assets() {
+  const { data } = useAnalysis();
+  return data.gamemaker ? <GmAssets /> : <StoryAssets />;
+}
+
+function StoryAssets() {
   const { data, assetUrl, imageFile, audioFile } = useAnalysis();
   const a = data.assets;
   const canPreview = assetUrl("x") !== null;

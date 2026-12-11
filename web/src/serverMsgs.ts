@@ -3,6 +3,15 @@ import { addServerPatterns } from "./i18n";
 
 addServerPatterns([
   // ---- avisos del análisis ----
+  // ---- GameMaker: traducción del código ----
+  [/^Sistema de diálogo detectado: (.*)\. Los textos que recibe son las líneas del guion; los demás textos del código no se cuentan como diálogo\.$/s,
+    "Dialogue system detected: $1. The texts it receives are the script's lines; the other texts in the code are not counted as dialogue."],
+  [/^No se detectó un sistema de diálogo \(ninguna función del juego recibe textos\): el guion y los personajes quedan vacíos, salvo los show_message\.$/s,
+    "No dialogue system was detected (no function of the game receives texts): the script and the characters stay empty, except for show_message."],
+  [/^(\d+) bloques de código no se pudieron leer y no se analizan\.$/s, "$1 code blocks could not be read and are not analysed."],
+  [/^(\d+) cambios de room no se pueden seguir \(la room se calcula al jugar o el objeto está en varias rooms\)\.$/s,
+    "$1 room changes can't be followed (the room is computed while playing, or the object is in several rooms)."],
+  [/^No se pudo traducir el código del juego: (.*)$/s, "Could not translate the game's code: $1"],
   [/^Casi no hay diálogos en los scripts: el juego probablemente arma la historia con código propio o la lee de otros archivos, y eso no se puede seguir\. Archivos que podrían tenerla: (.*)\.$/s,
     "There is almost no dialogue in the scripts: the game probably builds its story with its own code or reads it from other files, and that can't be followed. Files that might hold it: $1."],
   [/^Casi no hay diálogos en los scripts: el juego probablemente arma la historia con código propio o la lee de otros archivos, y eso no se puede seguir\.$/s,
@@ -64,4 +73,26 @@ addServerPatterns([
   [/^Subí un archivo \.zip con el juego$/, "Upload a .zip file with the game"],
   [/^No existe: (.*)$/s, "Does not exist: $1"],
   [/^El archivo no es un \.zip ni un script de Ren'Py$/, "The file is not a .zip or a Ren'Py script"],
+  [/^El archivo no es un \.zip ni un juego de RPG Maker o GameMaker$/, "The file is not a .zip or an RPG Maker or GameMaker game"],
+  // ---- GameMaker ----
+  [/^El juego está compilado con YYC \(a código nativo\): el data\.win no trae el código GML, así que solo se pueden ver los assets, las rooms y los objetos\.$/s,
+    "The game is compiled with YYC (to native code): the data.win has no GML code, so only the assets, rooms and objects can be shown."],
+  [/^El código GML se reconstruye a partir del bytecode del data\.win \((\d+) bloques\) y se ve en la pestaña Código\. Es una reconstrucción: los nombres de las variables locales y la estructura son los originales, pero se pierden los comentarios, las constantes \(`vk_left` aparece como 37\) y los nombres de los parámetros \(`argument0`\)\. Lo que no se pudo reconstruir queda marcado con un comentario, nunca se inventa\.$/s,
+    "The GML code is rebuilt from the data.win bytecode ($1 entries) and shown in the Code tab. It's a reconstruction: local variable names and the structure are the original ones, but comments, constants (`vk_left` shows as 37) and parameter names (`argument0`) are lost. Whatever couldn't be rebuilt is marked with a comment, never made up."],
+  [/^Es un proyecto fuente: sus (\d+) archivos de código GML \(\.gml\) se ven tal cual en la pestaña Código\. Todavía no se usan para armar el flujo, los personajes ni el guion\.$/s,
+    "It's a source project: its $1 GML code files (.gml) are shown as they are in the Code tab. They aren't used yet to build the flow, the characters or the script."],
+  [/^No se pudo leer el código del juego: (.*?)\. Se muestran los assets, las rooms y los objetos\.$/s,
+    "Could not read the game's code: $1. The assets, rooms and objects are shown."],
+  [/^No se pudo leer el código (.*?): (.*)$/s, "Could not read code $1: $2"],
+  [/^Código no encontrado$/, "Code not found"],
+  [/^(\d+) texturas externas sin archivo conocido: sus sprites no se pueden mostrar\.$/s, "$1 external textures with no known file: their sprites can't be shown."],
+  [/^(\d+) sonidos no se encontraron \(archivos externos que faltan o grupos de audio que no se pudieron leer\): (.*)$/s,
+    "$1 sounds were not found (missing external files or audio groups that couldn't be read): $2"],
+  [/^No se pudo leer el chunk (\w+): (.*)$/s, "Could not read the $1 chunk: $2"],
+  [/^No se pudo leer una capa de la room (.*): (.*)$/s, "Could not read a layer of room $1: $2"],
+  [/^No se pudo leer la room (.*?): (.*)$/s, "Could not read room $1: $2"],
+  [/^Room no encontrada$/, "Room not found"],
+  [/^No es un juego de GameMaker$/, "Not a GameMaker game"],
+  [/^No se pudieron leer los cuadros del sprite (.*)$/s, "Could not read the frames of sprite $1"],
+  [/^No se pudo leer (.*): (.*)$/s, "Could not read $1: $2"],
 ]);

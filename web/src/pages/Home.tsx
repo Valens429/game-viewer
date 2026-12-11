@@ -5,8 +5,10 @@ import { href, navigate } from "../router";
 import type { Analysis, AnalysisMeta } from "../types";
 import { fmt } from "../util";
 import { LangSwitch } from "../LangSwitch";
+import { APP_NAME, applyEngine } from "../engine";
 
 export default function Home() {
+  useEffect(() => applyEngine(null), []);
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export default function Home() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text()) as Analysis;
-      if (!data.game || !data.graph) throw new Error(t("El archivo no es un análisis de RPG Maker Viewer"));
+      if (!data.game || !data.graph) throw new Error(t("El archivo no es un análisis de Game Viewer"));
       const id = `local-${Date.now()}`;
       localAnalyses.set(id, data);
       navigate(href(id, "resumen"));
@@ -61,10 +63,15 @@ export default function Home() {
         <LangSwitch />
       </div>
       <header className="home-head">
-        <span className="logo big">RM</span>
+        <span className="logo big">GV</span>
         <div>
-          <h1>RPG Maker Viewer</h1>
-          <p className="muted">{t("Analizá un juego de RPG Maker XP, MV o MZ: mapas, eventos, decisiones, personajes y todo el texto.")}</p>
+          <h1>{APP_NAME}</h1>
+          <p className="muted">{t("Abrí un juego y el visor detecta el motor: mapas o rooms, eventos, decisiones, personajes, variables y todo el texto. Cambia los textos y el color según el motor.")}</p>
+          <div className="engine-chips">
+            <span className="chip-engine renpy">Ren'Py</span>
+            <span className="chip-engine rpgmaker">RPG Maker</span>
+            <span className="chip-engine gamemaker">GameMaker</span>
+          </div>
         </div>
       </header>
 
@@ -80,7 +87,7 @@ export default function Home() {
           <input
             value={path}
             onChange={(e) => setPath(e.target.value)}
-            placeholder={t("Ruta de la carpeta del juego, p. ej. C:\\Juegos\\MiRPG")}
+            placeholder={t("Ruta de la carpeta del juego o del proyecto, p. ej. C:\\Juegos\\MiJuego")}
             disabled={!!busy}
           />
           <button type="submit" disabled={!!busy || !path.trim()}>
@@ -88,7 +95,7 @@ export default function Home() {
           </button>
         </form>
         <p className="hint">
-          {t("La carpeta donde está el Game.exe, o un archivo .zip.")}
+          {t("La carpeta del juego (donde está el .exe, el data.win o la carpeta game/), un proyecto de GameMaker (.yyp) o un archivo .zip.")}
         </p>
 
         <div

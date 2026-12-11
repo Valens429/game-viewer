@@ -199,7 +199,7 @@ export type SpriteData = {
 export type Analysis = {
   schema: number;
   game: {
-    engine?: "rpgmaker" | "renpy";
+    engine?: "rpgmaker" | "renpy" | "gamemaker";
     engine_version?: string | null;
     name: string;
     version: string | null;
@@ -271,6 +271,127 @@ export type Analysis = {
   translations: { lang: string; files: number; dialogue: number; strings: number; coverage: number }[];
   screens: { name: string; file: string; line: number }[];
   warnings: Warning[];
+  /** Solo en juegos de GameMaker: lo que se leyó del data.win. */
+  gamemaker?: GmInfo;
+};
+
+export type GmSprite = {
+  name: string;
+  width: number;
+  height: number;
+  origin: [number, number];
+  frames: number;
+  kind: string;
+  speed: number | null;
+  file: string | null;
+};
+
+export type GmRoomInstance = {
+  id: number;
+  object: string | null;
+  sprite: string | null;
+  visible: boolean;
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  rot: number;
+  color: number[];
+  frame: number;
+  speed: number;
+  creation_code: boolean;
+  name?: string;
+};
+
+export type GmLayer = {
+  name: string;
+  id: number;
+  type: string;
+  depth: number;
+  x: number;
+  y: number;
+  hspeed: number;
+  vspeed: number;
+  visible: boolean;
+  background?: {
+    visible: boolean; foreground: boolean; sprite: string | null; image?: string | null; htiled: boolean; vtiled: boolean;
+    stretch: boolean; color: number[]; frame: number; speed: number;
+  };
+  instances?: number[];
+  assets?: {
+    tiles: { x: number; y: number; source: string | null; file: string | null; sx: number; sy: number; w: number; h: number; depth: number; scale: [number, number]; color: number[] }[];
+    sprites: { name: string | null; sprite: string | null; x: number; y: number; sx: number; sy: number; color: number[]; frame: number; rot: number }[];
+  };
+  tiles?: {
+    tileset: string | null; file: string | null; tile: [number, number] | null; border: [number, number];
+    columns: number; w: number; h: number; data: number[]; origin?: [number, number]; step?: [number, number];
+  };
+};
+
+export type GmRoom = {
+  name: string;
+  caption: string | null;
+  width: number;
+  height: number;
+  speed: number;
+  persistent: boolean;
+  color: number[] | null;
+  creation_code: boolean;
+  views_enabled: boolean;
+  views: { x: number; y: number; w: number; h: number; port: number[] }[];
+  layers: GmLayer[];
+  instances: GmRoomInstance[];
+  warnings: string[];
+};
+
+export type GmCodeEntry = { name: string; kind: "object" | "script" | "room" | "timeline" | "other"; owner: string; event: string };
+export type GmCode = GmCodeEntry & {
+  source: "project" | "bytecode";
+  file?: string;
+  text: string;
+  warnings: string[];
+  unresolved: number;
+};
+
+export type GmInfo = {
+  file: string;
+  source?: "project";
+  name: string | null;
+  internal_name: string | null;
+  bytecode: number | null;
+  version: string;
+  version_guess: string | null;
+  yyc: boolean;
+  debug: boolean | null;
+  window: [number, number] | null;
+  steam_app_id: number | null;
+  chunks: Record<string, number>;
+  counts: {
+    sprites: number; backgrounds: number; fonts: number; sounds: number; rooms: number; objects: number;
+    scripts: number; code: number; strings: number; textures: number; external_textures: number;
+  };
+  start_room: string | null;
+  room_order: string[];
+  rooms: { name: string; caption: string | null; width: number; height: number }[];
+  objects: { name: string; sprite: string | null; visible: boolean; parent?: string | null; events?: string[] }[];
+  scripts: string[];
+  sprites: GmSprite[];
+  backgrounds: { name: string; tile: [number, number] | null; file: string | null }[];
+  fonts: { name: string; display: string | null; size: number | null; file: string | null }[];
+  sounds: { name: string; file: string | null; source: string | null; group: string; embedded: boolean; volume: number | null }[];
+  audio_groups: string[];
+  textures: { index: number; width: number | null; height: number | null; external: string | null; file: string }[];
+  code_error?: string | null;
+  /** El sistema de diálogo detectado en el código: lo elegido y los demás candidatos. */
+  dialog?: { chosen: GmDialogCandidate[]; candidates: GmDialogCandidate[] };
+};
+
+export type GmDialogCandidate = {
+  kind: "function" | "array";
+  name: string;
+  count: number;
+  text_arg?: number;
+  speaker_arg?: number | null;
 };
 
 export type AnalysisMeta = {

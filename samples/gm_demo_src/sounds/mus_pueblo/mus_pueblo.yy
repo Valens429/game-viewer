@@ -1,0 +1,11 @@
+{
+  "$GMSound":"v2",
+  "%Name":"mus_pueblo",
+  "audioGroupId":{"name":"audiogroup_musica","path":"audiogroups/audiogroup_musica",},
+  "compression":0,
+  "name":"mus_pueblo",
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "soundFile":"mus_pueblo.wav",
+  "volume":0.8,
+}

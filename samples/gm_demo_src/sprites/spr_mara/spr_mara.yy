@@ -1,0 +1,16 @@
+{
+  "$GMSprite":"v2",
+  "%Name":"spr_mara",
+  "bboxMode":0,
+  "collisionKind":1,
+  "frames":[
+    {"$GMSpriteFrame":"v1","%Name":"spr_mara-0000-0000-0000-000000000000","name":"spr_mara-0000-0000-0000-000000000000","resourceType":"GMSpriteFrame","resourceVersion":"2.0",},
+  ],
+  "height":48,
+  "width":32,
+  "name":"spr_mara",
+  "origin":9,
+  "resourceType":"GMSprite",
+  "resourceVersion":"2.0",
+  "sequence":{"$GMSequence":"v1","%Name":"spr_mara","length":1.0,"name":"spr_mara","playback":1,"playbackSpeed":8.0,"playbackSpeedType":0,"xorigin":16,"yorigin":47,},
+}

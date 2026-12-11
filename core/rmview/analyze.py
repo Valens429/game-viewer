@@ -21,7 +21,7 @@ from pathlib import Path
 from . import __version__
 from . import model as m
 from . import pyexpr
-from . import rmdata
+from . import gmdata, rmdata
 from .loader import GameSource, classify, open_game
 from . import sprites as spr
 from .parser import parse_source
@@ -203,8 +203,12 @@ class Analyzer:
         all_files = self.src.files()
         self.kinds = {f: classify(f) for f in all_files}
         self.rm: dict | None = None
+        self.gm: dict | None = None
         if self.src.engine == "rpgmaker":
             self.parse_rpgmaker()
+            return
+        if self.src.engine == "gamemaker":
+            self.parse_gamemaker()
             return
         self.tl_files = [f for f in all_files if f.startswith("tl/")]
         scripts = [f for f in all_files if not f.startswith("tl/")]
@@ -287,6 +291,61 @@ class Analyzer:
             self.meta["config.name"] = self.rm["meta"]["name"]
         if not self.files:
             self.warn("No se encontraron mapas ni eventos en este juego.", "error")
+
+    def parse_gamemaker(self) -> None:
+        """GameMaker: los datos del data.win o del proyecto (assets, rooms, objetos) y el código GML traducido al
+        modelo del visor (`gmdata`): flujo entre rooms, variables, guion y personajes."""
+        self.tl_files = []
+        self.compiled, self.compiled_failed = [], []
+        self.archives = []
+        gm = self.src.gm
+        if gm is None:
+            self.warn(self.src.gm_error or "No se pudo leer el juego de GameMaker", "error")
+            return
+        self.gm = gm.summary()
+        for w in gm.warnings:
+            self.warn(w, "warning", gm.path)
+        if self.gm["name"]:
+            self.meta["config.name"] = self.gm["name"]
+        c = self.gm["counts"]
+        if self.gm["yyc"]:
+            self.warn("El juego está compilado con YYC (a código nativo): el data.win no trae el código GML, "
+                      "así que solo se pueden ver los assets, las rooms y los objetos.", "info", gm.path)
+        elif c["code"] and gm.kind == "project":
+            self.warn(f"Es un proyecto fuente: sus {c['code']} archivos de código GML (.gml) se ven tal cual en la "
+                      "pestaña Código.", "info", gm.path)
+        elif self.gm.get("code_error"):
+            self.warn(f"No se pudo leer el código del juego: {self.gm['code_error']}. Se muestran los assets, las "
+                      "rooms y los objetos.", "warning", gm.path)
+        elif c["code"]:
+            self.warn(f"El código GML se reconstruye a partir del bytecode del data.win ({c['code']} bloques) y se ve "
+                      "en la pestaña Código. Es una reconstrucción: los nombres de las variables locales y la "
+                      "estructura son los originales, pero se pierden los comentarios, las constantes (`vk_left` "
+                      "aparece como 37) y los nombres de los parámetros (`argument0`). Lo que no se pudo "
+                      "reconstruir queda marcado con un comentario, nunca se inventa.", "info", gm.path)
+        missing = [t["external"] for t in self.gm["textures"] if t["external"] and t["external"].startswith("#")]
+        if missing:
+            self.warn(f"{len(missing)} texturas externas sin archivo conocido: sus sprites no se pueden mostrar.",
+                      "warning", gm.path)
+        lost = [s["name"] for s in self.gm["sounds"] if not s["file"]]
+        if lost:
+            self.warn(f"{len(lost)} sonidos no se encontraron (archivos externos que faltan o grupos de audio "
+                      f"que no se pudieron leer): {', '.join(lost[:8])}{'…' if len(lost) > 8 else ''}",
+                      "warning", gm.path)
+        if self.gm["yyc"] or self.gm.get("code_error") or not c["code"]:
+            return
+        try:
+            conv = gmdata.convert(gm)
+        except Exception as exc:  # noqa: BLE001 - si la traducción falla, el resto del juego se sigue viendo
+            self.warn(f"No se pudo traducir el código del juego: {exc}", "warning", gm.path)
+            return
+        self.warnings += conv["warnings"]
+        self.gm["dialog"] = conv["dialog"]
+        for f in conv["files"]:
+            stmts = f["stmts"]
+            self.top_lists.add(id(stmts))
+            self.files.append({"path": f["path"], "stmts": stmts, "lines": _max_line(stmts), "size": 0,
+                               "compiled": gm.kind != "project", "archive": None, "title": f.get("title")})
 
     # ----------------------------------------------------------- 2. collect
     def collect(self) -> None:
@@ -766,7 +825,7 @@ class Analyzer:
         self.has_start = "start" in self.labels
         if not self.has_start and self.labels:
             self.warn("No hay label 'start': no se puede saber por dónde empieza el juego.", "warning")
-        if len(self.labels) >= 5 and self.total_words < 30:
+        if len(self.labels) >= 5 and self.total_words < 30 and self.src.engine != "gamemaker":
             # algunos juegos leen la historia de archivos propios (story.txt, .json) con su propio intérprete
             data = [f for f in self.kinds if f.lower().endswith((".txt", ".json", ".csv", ".yaml", ".xml"))
                     and not f.startswith(("tl/", "gui/", "python-packages/", "cache/"))]
@@ -810,7 +869,22 @@ class Analyzer:
                       + ", ".join(unreachable[:8]) + ("…" if len(unreachable) > 8 else ""), "info")
 
     def _end_reason(self, nid: str, reason: str) -> str:
-        """RPG Maker: Game Over o volver al título, según el comando que terminó el juego."""
+        """RPG Maker: Game Over o volver al título, según el comando que terminó el juego. GameMaker: game_end o
+        game_restart."""
+        if self.gm is not None and nid.startswith("end:") and reason == "reinicio / menú principal":
+            li = self.labels.get(nid[4:])
+            codes = []
+
+            def scan_gm(stmts):
+                for st in stmts:
+                    if isinstance(st, m.Python) and pyexpr.ends_game(st.code):
+                        codes.append(st.code)
+                    for child in _children(st):
+                        scan_gm(child)
+            if li:
+                scan_gm(li.stmt.block)
+            kinds = {"reinicia el juego" if "game_restart" in c else "fin del juego" for c in codes}
+            return " / ".join(sorted(kinds)) or reason
         if self.rm is None or not nid.startswith("end:"):
             return reason
         li = self.labels.get(nid[4:])
@@ -951,9 +1025,11 @@ class Analyzer:
 
     def sprite_data(self, all_files: list[str]) -> dict:
         """Imágenes armadas por el juego (LiveComposite, ConditionSwitch, layeredimage)."""
-        if self.rm is not None:
-            out = spr.build([], [f for f in all_files if self.kinds[f] == "image"])
-            out.update(defs={}, transforms={}, pos_alias={}, screen=self.rm["meta"]["screen"])
+        if self.rm is not None or self.gm is not None:
+            images = [f for f in all_files if self.kinds[f] == "image"] if self.rm is not None else []
+            out = spr.build([], images)
+            screen = self.rm["meta"]["screen"] if self.rm else (self.gm or {}).get("window") or [1280, 720]
+            out.update(defs={}, transforms={}, pos_alias={}, screen=screen)
             return out
         defs: list[dict] = []
         for d in self.image_defs:
@@ -1214,7 +1290,8 @@ class Analyzer:
 
         game = {
             "engine": self.src.engine,
-            "engine_version": self.rm["meta"]["version"] if self.rm else renpy_version,
+            "engine_version": (self.rm["meta"]["version"] if self.rm
+                               else self.gm["version"] if self.gm else renpy_version),
             "name": self.meta.get("config.name") or self.meta.get("config.window_title") or self.src.name,
             "version": self.meta.get("config.version"),
             "build_name": self.meta.get("build.name"),
@@ -1245,6 +1322,7 @@ class Analyzer:
             "routes": self.routes,
             "translations": self.translations(),
             "warnings": _group_warnings(self.warnings),
+            **({"gamemaker": self.gm} if self.gm else {}),
         }
 
 

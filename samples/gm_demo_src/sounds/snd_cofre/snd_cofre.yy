@@ -1,0 +1,11 @@
+{
+  "$GMSound":"v2",
+  "%Name":"snd_cofre",
+  "audioGroupId":{"name":"audiogroup_default","path":"audiogroups/audiogroup_default",},
+  "compression":0,
+  "name":"snd_cofre",
+  "resourceType":"GMSound",
+  "resourceVersion":"2.0",
+  "soundFile":"snd_cofre.wav",
+  "volume":0.8,
+}

@@ -7,6 +7,20 @@ import { labelTitle, nodeLabel, nodeName, useAnalysis } from "./store";
 import type { BodyNode, Flags } from "./types";
 import { stripTags } from "./util";
 
+/** `archivo:línea` de un bloque de código. En GameMaker el archivo es el bloque (`gml_Object_…`): se abre en Código. */
+export function SrcRef({ file, line }: { file: string | null | undefined; line?: number | null }) {
+  const { data, link } = useAnalysis();
+  if (!file) return null;
+  const text = line ? `${file}:${line}` : file;
+  if (data.game.engine === "gamemaker" && file.startsWith("gml_"))
+    return (
+      <a className="src-ref" href={link("codigo", file)} title={t("Ver el código")}>
+        {text}
+      </a>
+    );
+  return <>{text}</>;
+}
+
 export function CharName({ id, plain }: { id: string | null; plain?: boolean }) {
   const ctx = useAnalysis();
   if (!id) return null;

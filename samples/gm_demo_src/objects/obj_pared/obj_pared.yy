@@ -1,0 +1,12 @@
+{
+  "$GMObject":"",
+  "%Name":"obj_pared",
+  "eventList":[],
+  "name":"obj_pared",
+  "parentObjectId":null,
+  "persistent":false,
+  "resourceType":"GMObject",
+  "resourceVersion":"2.0",
+  "spriteId":{"name":"spr_cofre","path":"sprites/spr_cofre/spr_cofre.yy",},
+  "visible":false,
+}

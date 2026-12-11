@@ -27,11 +27,23 @@ _CALL_RES = [
     re.compile(r"renpy\.call_in_new_context\s*\(\s*(['\"])([\w.]+)\1"),
     re.compile(r"\bCall\s*\(\s*(['\"])([\w.]+)\1"),
 ]
-_END_RE = re.compile(r"renpy\.full_restart\s*\(|renpy\.quit\s*\(|\bMainMenu\s*\(\s*confirm\s*=\s*False|renpy\.end_replay\s*\(")
+_END_RE = re.compile(r"\bgame_end\s*\(|\bgame_restart\s*\(|renpy\.full_restart\s*\(|renpy\.quit\s*\(|\bMainMenu\s*\(\s*confirm\s*=\s*False|renpy\.end_replay\s*\(")
 _CALL_SCREEN_RE = re.compile(r"renpy\.(?:call_screen|show_screen)\s*\(\s*(['\"])(\w+)\1")
 
 
+# GameMaker: `global.x` no es Python válido (`global` es palabra reservada). Se lee como `globaL.x` (mismo largo, así
+# las posiciones del texto no cambian) y `dotted` lo devuelve como `global.x`.
+_GLOBAL_RE = re.compile(r"\bglobal(?=\s*\.)")
+GLOBAL_ALIAS = "globaL"
+
+
+def py_source(code: str) -> str:
+    """El texto listo para `ast.parse` (cambia `global.` por un nombre válido del mismo largo)."""
+    return _GLOBAL_RE.sub(GLOBAL_ALIAS, code) if "global" in code else code
+
+
 def _parse(code: str, mode: str = "exec") -> ast.AST | None:
+    code = py_source(code)
     try:
         return ast.parse(code.strip() if mode == "eval" else code, mode=mode)
     except (SyntaxError, ValueError):
@@ -50,7 +62,7 @@ def dotted(node: ast.AST) -> str | None:
         parts.append(node.attr)
         node = node.value
     if isinstance(node, ast.Name):
-        parts.append(node.id)
+        parts.append("global" if node.id == GLOBAL_ALIAS and parts else node.id)
         name = ".".join(reversed(parts))
         return name[6:] if name.startswith("store.") else name
     return None

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { useMemo, useState } from "react";
-import { CharName, Cond, Empty, LabelLink, NodeLink } from "../components";
+import { CharName, Cond, Empty, LabelLink, NodeLink, SrcRef } from "../components";
 import { useAnalysis } from "../store";
 import { fmt, norm, stripTags } from "../util";
 
@@ -62,7 +62,7 @@ export default function Decisions() {
                 <div className="muted">{m.name ?? t("Decisión sin texto")}</div>
               )}
               <div className="small muted">
-                {t("en")} <LabelLink name={m.label} line={m.line} /> · {m.file}:{m.line}
+                {t("en")} <LabelLink name={m.label} line={m.line} /> · <SrcRef file={m.file} line={m.line} />
                 {m.set_var && <> · set {m.set_var}</>}
               </div>
             </div>

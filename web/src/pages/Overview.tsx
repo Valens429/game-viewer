@@ -2,8 +2,14 @@ import { t, tServer, locale } from "../i18n";
 import { CharName, LabelLink } from "../components";
 import { useAnalysis } from "../store";
 import { bytes, fmt, minutes } from "../util";
+import { GmOverview } from "./GameMaker";
 
 export default function Overview() {
+  const { data } = useAnalysis();
+  return data.gamemaker ? <GmOverview /> : <StoryOverview />;
+}
+
+function StoryOverview() {
   const { data, link } = useAnalysis();
   const s = data.stats;
   const errors = data.warnings.filter((w) => w.level === "error");
