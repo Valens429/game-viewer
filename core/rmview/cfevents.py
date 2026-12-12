@@ -37,6 +37,7 @@ class Item:
     flags: int
     params: list[Param]
     ident: int = 0  # solo condiciones
+    negated: bool = False
 
 
 @dataclass
@@ -79,10 +80,11 @@ def parse_events(data: bytes) -> list[Group]:
             for _ in range(n):
                 if p + 14 > gend:
                     break
-                isize, typ, num, obj, olist, fl, _fl2, npar, _def = struct.unpack_from("<HhhHhBBBB", data, p)
+                isize, typ, num, obj, olist, fl, fl2, npar, _def = struct.unpack_from("<HhhHhBBBB", data, p)
                 head = 16 if is_cond else 14
                 ident = struct.unpack_from("<h", data, p + 14)[0] if is_cond and p + 16 <= gend else 0
-                lst.append(Item(typ, num, obj, olist, fl, _params(data, p + head, npar, min(gend, p + isize)), ident))
+                lst.append(Item(typ, num, obj, olist, fl, _params(data, p + head, npar, min(gend, p + isize)), ident,
+                                is_cond and bool(fl2 & 1)))
                 if isize < head:
                     break
                 p += isize

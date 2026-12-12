@@ -30,6 +30,7 @@ FIRST_CHUNK = 0x2223  # AppHeader: es siempre el primero
 C_HEADER, C_NAME, C_AUTHOR, C_MENU = 0x2223, 0x2224, 0x2225, 0x2226
 C_EDITOR, C_TARGET, C_ABOUT, C_COPYRIGHT = 0x222E, 0x222F, 0x223A, 0x223B
 C_GLOBAL_VALUES, C_GLOBAL_STRINGS, C_FRAME_HANDLES = 0x2232, 0x2233, 0x222B
+C_EXTENSIONS = 0x2234
 # chunks de un frame
 C_FRAME, C_FRAME_HEADER, C_FRAME_NAME, C_FRAME_INSTANCES, C_FRAME_EVENTS = 0x3333, 0x3334, 0x3335, 0x3338, 0x333D
 C_LAYERS = 0x3341
@@ -465,14 +466,31 @@ class CfGame:
                                 (start, size)))
         return frames
 
-    def play_order(self) -> list[int]:
-        """Los frames en el orden en que se juegan (posiciones en la lista de frames del archivo)."""
+    def frame_handles(self) -> list[int]:
+        """Qué frame es cada identificador ("handle"): los saltos a un frame guardan el identificador, no la posición,
+        y esta tabla lo traduce. La posición en el archivo ya es el orden del storyboard."""
         data = self.chunk(C_FRAME_HANDLES)
-        n = len(self.frames)
-        order = [v for v in struct.unpack_from(f"<{len(data) // 2}H", data)] if data else []
-        if sorted(order) != list(range(n)):
-            return list(range(n))
-        return order
+        if not data:
+            return list(range(len(self.frames)))
+        return list(struct.unpack_from(f"<{len(data) // 2}H", data))
+
+    def extension_names(self) -> dict[int, str]:
+        """Las extensiones del juego: tipo de objeto → nombre del .mfx (sin la extensión), en minúsculas."""
+        d = self.chunk(C_EXTENSIONS)
+        out: dict[int, str] = {}
+        if not d or len(d) < 4:
+            return out
+        pos = 4  # cantidad y precarga
+        while pos + 16 <= len(d):
+            size, handle = struct.unpack_from("<hH", d, pos)
+            size = abs(size)
+            if size < 16:
+                break
+            raw = d[pos + 16:pos + size]
+            name = raw.decode("utf-16le" if self.unicode else "cp1252", "replace").split("\0", 1)[0]
+            out[32 + handle] = name.lower().removesuffix(".mfx")
+            pos += size
+        return out
 
     def frame_groups(self, index: int) -> list:
         """Los grupos de eventos de un frame (condiciones y acciones, ver `cfevents`)."""

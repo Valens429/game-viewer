@@ -120,7 +120,8 @@ def test_real_events_translate():
     names = {lb["name"] for lb in ir["labels"]}
     assert {"start", "frame_0", "frame_1", "frame_4"} <= names
     edges = {(e["source"], e["target"]) for e in ir["graph"]["edges"]}
-    assert ("start", "frame_1") in edges  # el orden de juego manda: el primer frame del storyboard
+    assert ("start", "frame_0") in edges  # se empieza por el primer frame del archivo (el del storyboard)
+    assert ("menu:frames/04 Google:1", "frame_1") in edges  # "Ir al frame" guarda un identificador, no una posición
     assert ("frame_4", "frame_5") in edges
     assert ir["stats"]["menus"] >= 3
     assert any(v["name"].startswith("contador_") for v in ir["variables"])
@@ -200,6 +201,20 @@ def test_events_groups_nested_or_flat():
 
 
 _PPESP = Path(r"C:\Users\valme\Downloads\Paper Please ESPAÑA - V1.0.1")
+
+
+@pytest.mark.skipif(not _PPESP.exists(), reason="PPESP no está en esta PC")
+def test_real_events_match_fusion():
+    # lo que muestra el editor de Fusion en el frame "Codigo" del mismo juego
+    from rmview import cfdata
+    from rmview.loader import open_game
+    rows = cfdata.frame_events(open_game(str(_PPESP)).cf, 5)["rows"]
+    conds = [[c["text"] for c in r["conditions"]] for r in rows if "n" in r]
+    acts = [[a["text"] for a in r["actions"]] for r in rows if "n" in r]
+    assert "Ir al frame «Extra» (4)" in acts[0]
+    assert conds[1][0] == "se pulsa el botón «Button»"
+    assert conds[7] == ["evento de temporizador «a»"]
+    assert "Lanzar el evento «a» a los 3 s" in acts[6]
 
 
 @pytest.mark.skipif(not _PPESP.exists(), reason="PPESP no está en esta PC")
