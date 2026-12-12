@@ -10,6 +10,7 @@ import struct
 import tempfile
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
@@ -21,10 +22,12 @@ from .analyze import analyze_path
 from .loader import open_game
 from .rmmap import MapViews
 from .gmwin import GmError
+from .translate.api import register as register_translation
 
 WEB_DIST = Path(__file__).parent / "web_dist"
 ID_RE = re.compile(r"^[a-f0-9]{12}$")
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+LOCAL_ORIGINS = {"127.0.0.1", "localhost", "::1"}
 
 
 def data_dir() -> Path:
@@ -109,6 +112,11 @@ def create_app() -> FastAPI:
         host = (request.headers.get("host") or "").rsplit(":", 1)[0]
         if host and host not in ALLOWED_HOSTS:
             return PlainTextResponse("Host no permitido", status_code=403)
+        # Lo que escribe tampoco se acepta desde una página de otro sitio (CSRF).
+        origin = request.headers.get("origin")
+        if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None \
+                and urlsplit(origin).hostname not in LOCAL_ORIGINS:
+            return PlainTextResponse("Origen no permitido", status_code=403)
         return await call_next(request)
 
     @app.get("/api/health")
@@ -270,6 +278,8 @@ def create_app() -> FastAPI:
             return _save(ir)
         finally:
             os.unlink(tmp.name)
+
+    register_translation(app, data_dir, _check_id)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

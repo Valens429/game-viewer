@@ -8,7 +8,7 @@
 engine, switches its texts and its colour — **pink for Ren'Py, blue for RPG Maker, red for GameMaker, amber for Clickteam Fusion** — and shows you the
 flow, every choice, the routes to each ending, every character and line of dialogue, the variables and the assets.
 
-Everything runs on your machine: nothing is uploaded and **no game code is ever executed** (Ruby scripts, plugins, GML code
+Everything runs on your machine: nothing is uploaded (except the texts, if you choose to translate them online) and **no game code is ever executed** (Ruby scripts, plugins, GML code
 and Fusion events are read and shown, never run).
 
 🇪🇸 [Leer en español](README.es.md) · The interface itself is bilingual (ES / EN switch in the corner).
@@ -66,6 +66,16 @@ The tabs adapt to the engine; most are shared.
   frame and translates its events into the same model: each frame becomes a label, "jump to frame" / next / previous become
   jumps, "end application" becomes an ending, counters become variables, texts become dialogue and clicks on several zones of a
   screen are read as a menu. Conditions and actions it can't name are shown as "condition type/number" with a warning.
+
+## Translate (Ren'Py and RPG Maker MV/MZ)
+
+The **Review / Translate** switch lists every text of the game so you can translate it by hand, through CSV, or with
+Google Translate (free, unofficial), Google Cloud or DeepL (your own key, stored encrypted on your PC). It also works with an LLM: Claude, any
+OpenAI-compatible API or a local model (Ollama), which see who is speaking and the previous lines. A **glossary**
+fixes names and terms. When building the patch you can **pick the font** (useful when the game's font lacks accented letters). Codes such as
+`[name]` or `\C[2]` are protected and the original game is never modified. **Online translation sends the texts to the
+service you pick**; you see how many before sending. **Playable patch** downloads a
+`.zip` with the translation to extract over a copy of the game.
 
 ## Install and use
 

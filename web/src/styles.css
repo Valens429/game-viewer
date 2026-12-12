@@ -675,3 +675,14 @@ input:focus, select:focus { outline: 0; border-color: var(--accent); box-shadow:
 .map-marker.quiet { animation: none; border-style: dashed; border-color: #94a3b8; background: transparent; }
 .map-marker.quiet.on { background: rgba(148, 163, 184, .25); border-color: #fff; }
 .map-stage-bar { justify-content: flex-start; }
+
+/* ---- Revisar / Traducir ---- */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.mode-switch button { background: transparent; border: none; box-shadow: none; color: var(--muted); border-radius: 999px; padding: 5px 8px; font-weight: 600; justify-content: center; }
+.mode-switch button.on { background: var(--grad); color: #fff; }
+.translate-table { table-layout: fixed; }
+.translate-table .tr-source { white-space: pre-wrap; overflow-wrap: anywhere; }
+.translate-table textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.translate-table textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent2) 50%, transparent); border-color: var(--accent2); }
+.glossary summary { cursor: pointer; font-weight: 600; }
+.glossary textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 10px; }

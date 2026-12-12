@@ -1,7 +1,7 @@
 import { t, useLang } from "./i18n";
 import { LangSwitch } from "./LangSwitch";
 import { Empty } from "./components";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, localAnalyses } from "./api";
 import { href, navigate, useRoute } from "./router";
 import { AnalysisProvider, useAnalysis } from "./store";
@@ -24,6 +24,8 @@ import GmWorld from "./pages/GmWorld";
 import GmCodePage from "./pages/GmCode";
 import CfWorld from "./pages/CfWorld";
 import CfEventsPage from "./pages/CfEvents";
+import Translate from "./pages/Translate";
+import { STATIC_MODE } from "./browser/backend";
 import { download, toHtml, toMarkdown } from "./export";
 import { APP_NAME, applyEngine, engineName } from "./engine";
 
@@ -99,6 +101,11 @@ function Loader({ aid, tab, arg }: { aid: string; tab: string; arg: string | nul
 function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   const { data, aid } = useAnalysis();
   const errors = data.warnings.filter((w) => w.level !== "info").length;
+  // Traducir: solo Ren'Py y RPG Maker, y con el servidor local (lee los archivos del juego)
+  const canTranslate = !STATIC_MODE && !aid.startsWith("local-") && (data.game.engine === "renpy" || data.game.engine === "rpgmaker");
+  const translating = canTranslate && tab === "traducir";
+  const lastTab = useRef("resumen"); // a dónde volver al pasar de Traducir a Revisar
+  if (tab !== "traducir") lastTab.current = tab || "resumen";
 
   useEffect(() => {
     document.title = `${data.game.name} · ${APP_NAME}`;
@@ -154,6 +161,7 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
     default:
       page = <Overview />;
   }
+  if (translating) page = <Translate />;
 
   return (
     <div className="layout">
@@ -167,8 +175,18 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
           {data.game.name}
           {data.game.version && <span className="muted"> v{data.game.version}</span>}
         </div>
+        {canTranslate && (
+          <div className="mode-switch" role="group" aria-label={t("Modo")}>
+            <button className={translating ? "" : "on"} aria-pressed={!translating} onClick={() => translating && navigate(href(aid, lastTab.current))}>
+              {t("Revisar")}
+            </button>
+            <button className={translating ? "on" : ""} aria-pressed={translating} onClick={() => navigate(href(aid, "traducir"))}>
+              {t("Traducir")}
+            </button>
+          </div>
+        )}
         <nav>
-          {TABS.filter((tb) =>
+          {!translating && TABS.filter((tb) =>
             data.game.engine === "clickteam" ? CF_TABS.has(tb.id) : data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && tb.id !== "eventos" && (tb.id !== "mundo" || data.game.engine === "rpgmaker" || data.game.engine === "renpy"),
           ).map((tb) => (
             <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>

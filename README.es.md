@@ -8,7 +8,7 @@
 detecta el motor, cambia sus textos y su color — **rosa para Ren'Py, azul para RPG Maker, rojo para GameMaker, ámbar para Clickteam Fusion** — y te muestra
 el flujo, cada decisión, los caminos a cada final, cada personaje y línea de diálogo, las variables y los assets.
 
-Todo corre en tu máquina: no se sube nada y **nunca se ejecuta código del juego** (los scripts de Ruby, los plugins y el código
+Todo corre en tu máquina: no se sube nada (salvo los textos, si elegís traducirlos en línea) y **nunca se ejecuta código del juego** (los scripts de Ruby, los plugins y el código
 GML se leen y se muestran, nunca se corren).
 
 🇬🇧 [Read in English](README.md) · La interfaz también es bilingüe (selector ES / EN en la esquina).
@@ -66,6 +66,15 @@ Las pestañas se adaptan al motor; la mayoría son comunes.
   traduce sus eventos al mismo modelo: cada frame es una label, «ir al frame» / siguiente / anterior son saltos, «terminar la
   aplicación» es un final, los contadores son variables, los textos son diálogo y los clics sobre varias zonas de una pantalla se
   leen como un menú. Las condiciones y acciones que no sabe nombrar salen como «condición tipo/número», con un aviso.
+
+## Traducir (Ren'Py y RPG Maker MV/MZ)
+
+El selector **Revisar / Traducir** lista cada texto del juego para traducirlo a mano, por CSV o con Google Translate
+(gratis, no oficial), Google Cloud o DeepL (con tu clave, guardada cifrada en tu PC). También con un LLM: Claude, una API compatible
+con OpenAI o un modelo local (Ollama), que ven quién habla y las líneas anteriores. Un **glosario** fija nombres y términos. Al armar el parche podés **elegir la letra** (útil si la del juego no tiene tildes). Los códigos como `[name]` o `\C[2]`
+se protegen y el juego original no se modifica. **Traducir en línea envía los textos al servicio que elijas**; antes de
+enviar se muestra cuántos son. **Parche para jugar** descarga un `.zip` con la traducción para descomprimir
+sobre una copia del juego (trae un `LEEME.txt` con los pasos).
 
 ## Instalar y usar
 

@@ -117,6 +117,25 @@ export type Routes = {
   dead_ends: { label: string | null; line: number; reason: string }[];
 };
 
+export type TranslationEntry = {
+  id: string;
+  source: string;
+  target: string;
+  kind: string;
+  file: string;
+  speaker: string | null;
+  count: number;
+  status: "pendiente" | "traducida" | "problema";
+  problems: string[];
+};
+
+export type TranslationData = { engine: string; warnings: string[]; entries: TranslationEntry[] };
+
+export type Translator = { id: string; name: string; needs_key: boolean; takes_key: boolean; key: string | null; llm: boolean; models: string[]; url: string | null };
+
+export type TranslationJob = { running: boolean; done: number; total: number; error: string | null; cancelled: boolean; waiting: number; skipped: number };
+export type FontData = { selected: { id: string; name: string; missing: string[] } | null; game: { file: string; missing: string[] }[]; builtin: boolean; system: { id: string; name: string }[] };
+
 export type VarLoc = {
   label: string;
   file: string;
