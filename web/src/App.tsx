@@ -1,5 +1,6 @@
 import { t, useLang } from "./i18n";
 import { LangSwitch } from "./LangSwitch";
+import { Empty } from "./components";
 import { useEffect, useState } from "react";
 import { api, localAnalyses } from "./api";
 import { href, navigate, useRoute } from "./router";
@@ -129,7 +130,11 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
       page = <Routes selected={arg} />;
       break;
     case "jugar":
-      page = <Player start={arg} />;
+      page = data.clickteam ? (
+        <Empty>{t("Los juegos de Clickteam Fusion no se pueden jugar aquí: sus eventos se leen como datos, sin ejecutar nada. Usá Mundo, Eventos y Mapa para explorarlo.")}</Empty>
+      ) : (
+        <Player start={arg} />
+      );
       break;
     case "personajes":
       page = <Characters selected={arg} />;

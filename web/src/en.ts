@@ -445,6 +445,7 @@ export const EN: Record<string, string> = {
   "▶ Generar Path Movement": "▶ Run Path Movement",
   "■ Detener movimiento": "■ Stop movement",
   "Mueve los objetos que tienen un Path Movement por su camino (la velocidad es aproximada)": "Moves the objects that have a Path Movement along their path (speed is approximate)",
+  "Los juegos de Clickteam Fusion no se pueden jugar aquí: sus eventos se leen como datos, sin ejecutar nada. Usá Mundo, Eventos y Mapa para explorarlo.": "Clickteam Fusion games can't be played here: their events are read as data, nothing is run. Use World, Events and Map to explore it.",
   "Ver fuera del marco": "Show outside the frame",
   "Muestra lo que está colocado fuera del marco del juego (logros, contadores, objetos escondidos)": "Shows what is placed outside the game frame (achievements, counters, hidden objects)",
   "Mostrar los que empiezan ocultos": "Show the ones that start hidden",

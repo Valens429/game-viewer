@@ -677,9 +677,11 @@ function NodePanel({ id }: { id: string }) {
             <a className="btn ghost" href={ctx.link("mapa", id)}>
               {t("Enfocar")}
             </a>{" "}
-            <a className="btn primary" href={ctx.link("jugar", id)}>
-              ▶ {t("Jugar desde acá")}
-            </a>
+            {ctx.data.game.engine !== "clickteam" && (
+              <a className="btn primary" href={ctx.link("jugar", id)}>
+                ▶ {t("Jugar desde acá")}
+              </a>
+            )}
           </p>
         </>
       )}
