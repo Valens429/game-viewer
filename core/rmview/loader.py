@@ -5,6 +5,8 @@
   nombre real (`x.png`) y se descifran en memoria al leerlos.
 - RPG Maker XP / VX / VX Ace: la carpeta del `Game.exe`, con `Data/*.rxdata` (o `.rvdata`, `.rvdata2`)
   sueltos o dentro de `Game.rgssad` / `.rgss2a` / `.rgss3a`, que se leen y descifran en memoria.
+- Clickteam Fusion: la carpeta con el `.exe` del juego (o el `.ccn` / `.dat` que lo acompaña). Sus imágenes se muestran
+  como archivos virtuales (`images/<n>.png`) que se arman en memoria al pedirlos.
 - Ren'Py: la carpeta `game/`, incluyendo lo que hay dentro de los archivos .rpa.
 - GameMaker: la carpeta del juego compilado, con `data.win` (o `game.unx`, `game.ios`, `game.droid`).
   Sus sprites, fondos, fuentes, texturas y sonidos se muestran como archivos virtuales
@@ -18,11 +20,13 @@ from __future__ import annotations
 import json
 import mmap
 import os
+import struct
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from . import gmproj, gmwin, rgss, rpa
+from . import cfwin, gmproj, gmwin, rgss, rpa
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".bmp", ".svg"}
 AUDIO_EXT = {".ogg", ".mp3", ".wav", ".opus", ".flac", ".m4a", ".mid", ".midi", ".wma"}
@@ -77,6 +81,10 @@ class GameSource:
         self._gm: gmwin.GameMakerData | gmproj.GameMakerProject | None = None
         self._gm_error: str | None = None
         self._gm_loose: list[str] = []
+        self._cf_file: str | None = None
+        self._cf: cfwin.CfGame | None = None
+        self._cf_error: str | None = None
+        self.cf_preferred: str | None = None  # el .exe que se pidió abrir, si la carpeta tiene varios
 
     # --- a implementar ---
     def _loose_files(self) -> list[str]:
@@ -109,6 +117,12 @@ class GameSource:
                 self._gm_loose = loose
                 self._all = sorted(loose_set | set(self.gm.virtual if self.gm else ()))
                 return self._all
+            cf = self._find_cf(loose)
+            if cf:
+                self._engine = "clickteam"
+                self._cf_file = cf
+                self._all = sorted(loose_set | set(self.cf.virtual if self.cf else ()))
+                return self._all
             rgss_archives = [f for f in loose if f.lower().endswith(rgss.ARCHIVE_EXT) and "/" not in f]
             if rgss_archives or any(is_rgss_data(f) for f in loose):
                 self._engine = "rpgmaker"
@@ -135,9 +149,40 @@ class GameSource:
             self._all = sorted(loose_set | set(self._archived))
         return self._all
 
+    def _find_cf(self, loose: list[str]) -> str | None:
+        """El .exe / .ccn / .dat de un juego de Clickteam Fusion en la raíz (solo se lee su cabecera)."""
+        order = {".ccn": 0, ".exe": 1, ".dat": 2}
+        cands = sorted((f for f in loose if "/" not in f and f.lower().endswith(cfwin.EXTENSIONS)),
+                       key=lambda f: (f != self.cf_preferred, order[PurePosixPath(f.lower()).suffix], f))
+        for f in cands:
+            try:
+                with self._open_loose(f) as fh:
+                    if cfwin.probe(fh):
+                        return f
+            except OSError:
+                continue
+        return None
+
+    @property
+    def cf(self) -> cfwin.CfGame | None:
+        """Clickteam Fusion: el juego leído (None si no se pudo; el motivo queda en `cf_error`)."""
+        if self._all is None and self._cf_file is None:
+            self.files()
+        if self._cf is None and self._cf_file and self._cf_error is None:
+            try:
+                self._cf = cfwin.CfGame(self._map_loose(self._cf_file), self._cf_file)
+            except (cfwin.CfError, OSError, ValueError, struct.error, zlib.error) as exc:
+                self._cf_error = f"No se pudo leer {self._cf_file}: {exc}"
+        return self._cf
+
+    @property
+    def cf_error(self) -> str | None:
+        self.files()
+        return self._cf_error
+
     @property
     def engine(self) -> str:
-        """"rpgmaker", "gamemaker" o "renpy"."""
+        """"rpgmaker", "gamemaker", "clickteam" o "renpy"."""
         self.files()
         return self._engine
 
@@ -174,7 +219,7 @@ class GameSource:
     def allows(self, rel: str) -> bool:
         """Archivos que no están en la lista pero se pueden pedir (los demás cuadros de un sprite)."""
         self.files()
-        return bool(self._gm and self._gm.allows(rel))
+        return bool((self._gm and self._gm.allows(rel)) or (self._cf and self._cf.allows(rel)))
 
     def _rgss_files(self, loose: set[str], archives: list[str]) -> list[str]:
         lower = {f.lower() for f in loose}
@@ -242,6 +287,11 @@ class GameSource:
                 return self._gm.read(rel)
             except (gmwin.GmError, KeyError, IndexError, ValueError, EOFError) as exc:
                 raise OSError(str(exc)) from exc
+        if self._cf is not None and self._cf.allows(rel):
+            try:
+                return self._cf.read(rel)
+            except (cfwin.CfError, KeyError, IndexError, ValueError, struct.error, zlib.error) as exc:
+                raise OSError(str(exc)) from exc
         enc = self._encrypted.get(rel)
         if enc:
             with self._open_loose(enc) as fh:
@@ -267,7 +317,7 @@ class GameSource:
 
     def size(self, rel: str) -> int:
         self.files()  # arma los índices (.rpa, archivos cifrados) si hace falta
-        if self._gm is not None and rel in self._gm.virtual:
+        if (self._gm is not None and rel in self._gm.virtual) or (self._cf is not None and rel in self._cf.virtual):
             return 0
         enc = self._encrypted.get(rel)
         if enc:
@@ -327,6 +377,7 @@ class DirSource(GameSource):
 
     def close(self) -> None:
         self._gm = None
+        self._cf = None
         for mm in self._mmaps:
             try:
                 mm.close()
@@ -388,6 +439,9 @@ def _zip_game_prefix(names: list[str]) -> str:
     gm = gm or [n[: len(n) - len(n.rsplit("/", 1)[-1])] for n in names if n.lower().endswith(gmproj.PROJECT_EXT)]
     if gm:
         return min(gm, key=len)
+    cf = [n[: len(n) - len(n.rsplit("/", 1)[-1])] for n in names if n.lower().endswith(".ccn")]
+    if cf:
+        return min(cf, key=len)
     candidates = set()
     for n in names:
         parts = n.split("/")
@@ -413,6 +467,10 @@ def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameS
             return ZipSource(p, display_name)
         if p.name == "System.json" and p.parent.name == "data":
             return open_game(p.parent.parent, display_name)
+        if p.suffix.lower() in (".exe", ".ccn", ".dat") and _is_cf(p):
+            src = open_game(p.parent, display_name)
+            src.cf_preferred = p.name
+            return src
         if p.suffix.lower() in (".exe", ".html", ".rpgproject", ".rmmzproject", ".ini", ".rxproj", ".rvproj",
                                 ".rvproj2") or p.suffix.lower() in rgss.ARCHIVE_EXT:
             return open_game(p.parent, display_name)
@@ -420,7 +478,7 @@ def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameS
             return DirSource(p.parent, p.parent)
         if p.name.lower() in gmwin.DATA_FILES or p.suffix.lower() in (".yydebug", gmproj.PROJECT_EXT):
             return open_game(p.parent, display_name)
-        raise ValueError("El archivo no es un .zip ni un juego de RPG Maker o GameMaker")
+        raise ValueError("El archivo no es un .zip ni un juego de RPG Maker, GameMaker o Clickteam Fusion")
     if p.name == "data" and (p / "System.json").is_file():
         p = p.parent
     if (p / RM_SYSTEM).is_file():
@@ -441,6 +499,14 @@ def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameS
     if (p / "game").is_dir():
         return DirSource(p, p / "game")
     return DirSource(p, p)
+
+
+def _is_cf(p: Path) -> bool:
+    try:
+        with open(p, "rb") as fh:
+            return cfwin.probe(fh)
+    except OSError:
+        return False
 
 
 def gm_data_file(files: list[str]) -> str | None:

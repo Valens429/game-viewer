@@ -3,10 +3,11 @@ import { CharName, LabelLink } from "../components";
 import { useAnalysis } from "../store";
 import { bytes, fmt, minutes } from "../util";
 import { GmOverview } from "./GameMaker";
+import { CfOverview } from "./Clickteam";
 
 export default function Overview() {
   const { data } = useAnalysis();
-  return data.gamemaker ? <GmOverview /> : <StoryOverview />;
+  return data.clickteam ? <CfOverview /> : data.gamemaker ? <GmOverview /> : <StoryOverview />;
 }
 
 function StoryOverview() {

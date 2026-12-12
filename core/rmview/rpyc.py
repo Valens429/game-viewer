@@ -256,7 +256,9 @@ class Converter:
             if action == "scene" and not image:
                 return [m.ShowImage(f, line, "scene", "", None, None)]
             layer, tag = _imspec_extra(g("imspec"))
-            return [m.ShowImage(f, line, action, image, at, None, layer, tag)]
+            spec = tuple(g("imspec") or ())
+            z = (_s(spec[5]) or None) if len(spec) >= 6 and spec[5] else None
+            return [m.ShowImage(f, line, action, image, at, None, layer, tag, z)]
         if k == "With":
             if g("paired") is not None:
                 return []

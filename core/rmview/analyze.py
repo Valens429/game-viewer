@@ -21,13 +21,13 @@ from pathlib import Path
 from . import __version__
 from . import model as m
 from . import pyexpr
-from . import gmdata, rmdata
+from . import cfdata, gmdata, rmdata
 from .loader import GameSource, classify, open_game
 from . import sprites as spr
 from .parser import parse_source
 from .rpyc import RpycError, count_translations, read_rpyc
 from .simulate import Simulator
-from .textutil import interpolated_names, word_count
+from .textutil import interpolated_names, plain_text, word_count
 
 _TL_BLOCK = re.compile(r"^\s*translate\s+\w+\s+(\w+)\s*:", re.M)
 _TL_OLD = re.compile(r"^\s*old\s+[\"'`]", re.M)
@@ -204,6 +204,10 @@ class Analyzer:
         self.kinds = {f: classify(f) for f in all_files}
         self.rm: dict | None = None
         self.gm: dict | None = None
+        self.cf: dict | None = None
+        if self.src.engine == "clickteam":
+            self.parse_clickteam()
+            return
         if self.src.engine == "rpgmaker":
             self.parse_rpgmaker()
             return
@@ -291,6 +295,36 @@ class Analyzer:
             self.meta["config.name"] = self.rm["meta"]["name"]
         if not self.files:
             self.warn("No se encontraron mapas ni eventos en este juego.", "error")
+
+    def parse_clickteam(self) -> None:
+        """Clickteam Fusion: datos del juego (frames, imágenes). Los eventos todavía no se traducen al modelo del
+        visor, así que no hay guion, decisiones ni rutas."""
+        self.tl_files = []
+        self.compiled, self.compiled_failed = [], []
+        self.archives = []
+        cf = self.src.cf
+        if cf is None:
+            self.warn(self.src.cf_error or "No se pudo leer el juego de Clickteam Fusion", "error")
+            return
+        self.cf = cf.summary()
+        for w in cf.warnings:
+            self.warn(w, "warning", cf.path)
+        if self.cf["name"]:
+            self.meta["config.name"] = self.cf["name"]
+        try:
+            conv = cfdata.convert(cf)
+        except Exception as exc:  # noqa: BLE001 - si la traducción falla, el resto del juego se sigue viendo
+            self.warn(f"No se pudieron traducir los eventos del juego: {exc}", "warning", cf.path)
+            return
+        self.warnings += conv["warnings"]
+        for f in conv["files"]:
+            stmts = f["stmts"]
+            self.top_lists.add(id(stmts))
+            self.files.append({"path": f["path"], "stmts": stmts, "lines": _max_line(stmts), "size": 0,
+                               "compiled": True, "archive": None, "title": f.get("title")})
+        self.warn("Clickteam Fusion: los eventos se traducen al modelo del visor (saltos de frame, textos, contadores y "
+                  "opciones por clic en zonas). Qué es cada condición y acción se dedujo de juegos reales y no cubre "
+                  "todas: las que no se reconocen salen como tipo/número.", "info", cf.path)
 
     def parse_gamemaker(self) -> None:
         """GameMaker: los datos del data.win o del proyecto (assets, rooms, objetos) y el código GML traducido al
@@ -396,6 +430,8 @@ class Analyzer:
         name = info["name"]
         if name is None:
             name = "Narrador" if cid == "narrator" else f"{cid} (narración)"
+        else:
+            name = plain_text(name).strip() or name  # "{color=#c00}Officer" → "Officer"
         self.characters[cid] = {
             "id": cid, "name": name, "color": info["color"], "image": info["image"], "kind": info["kind"],
             "defined": True, "literal": False, "file": st.file, "line": st.line,
@@ -706,7 +742,7 @@ class Analyzer:
             elif isinstance(st, m.ShowImage):
                 self._image_use(st, label)
                 out.append({"t": st.action, "line": st.line, "image": st.image, "at": st.at, "with": st.with_,
-                            "layer": st.layer, "tag": st.tag})
+                            "layer": st.layer, "tag": st.tag, "zorder": self._zorder(st.zorder)})
             elif isinstance(st, m.Audio):
                 self._audio_use(st, label)
                 out.append({"t": "audio", "line": st.line, "action": st.action, "channel": st.channel,
@@ -760,6 +796,22 @@ class Analyzer:
             choices_out.append({"id": cid, "text": ch.text, "cond": ch.condition, "line": ch.line, "body": body})
         return {"t": "menu", "id": mid, "line": st.line, "name": st.name, "captions": captions,
                 "choices": choices_out}
+
+    def _zorder(self, z: str | None) -> int | None:
+        """`zorder -1` o `zorder z_sprite` (un define con un número) → número; None si no se puede."""
+        if not z:
+            return None
+        try:
+            return int(z)
+        except ValueError:
+            pass
+        d = self.defines.get(z)
+        if d is not None and d.expr:
+            try:
+                return int(d.expr.strip())
+            except ValueError:
+                return None
+        return None
 
     def _image_use(self, st: m.ShowImage, label: str) -> None:
         if st.action == "hide" or not st.image:
@@ -1087,6 +1139,19 @@ class Analyzer:
         files = set(all_files)
         lower = {f.lower(): f for f in all_files}
         image_map: dict[str, str] = {}
+        suffix: dict[str, str] = {}  # "bg/x.png" → archivo, por cada final de ruta (solo si no es ambiguo)
+        dup: set[str] = set()
+        for f in all_files:
+            if self.kinds[f] != "image":
+                continue
+            parts = f.lower().split("/")
+            for i in range(1, len(parts)):
+                k = "/".join(parts[i:])
+                if k in suffix and suffix[k] != f:
+                    dup.add(k)
+                suffix.setdefault(k, f)
+        for k in dup:
+            suffix.pop(k, None)
         for f in all_files:
             if self.kinds[f] == "image" and f.startswith("images/"):
                 stem = f.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
@@ -1104,12 +1169,19 @@ class Analyzer:
         for d in self.image_defs:
             lit = pyexpr.literal_string(d.expr) if d.expr else None
             if lit:
-                lit = lit.replace("\\", "/").lstrip("/")  # "/Alice/x.webp": Ren'Py la busca también en images/
+                lit = lit.replace("\\", "/")
+                # "/Alice/x.webp", "../images/x.png", "./x.png": Ren'Py los resuelve contra game/ (y busca también en images/)
+                while lit.startswith(("../", "./", "/")):
+                    lit = lit[3:] if lit.startswith("../") else lit[2:] if lit.startswith("./") else lit[1:]
                 for cand in (lit, "images/" + lit):
                     real = lower.get(cand.lower())  # Windows no distingue mayúsculas: el juego tampoco
                     if real:
                         image_map[d.name] = real
                         break
+                else:
+                    real = suffix.get(lit.lower())  # ruta relativa a otra carpeta: se busca por el final de la ruta
+                    if real:
+                        image_map[d.name] = real
         audio_map: dict[str, str] = {}
         for f in all_files:
             if self.kinds[f] == "audio":
@@ -1142,6 +1214,7 @@ class Analyzer:
                 for pre, key in prefixes.items():
                     if low.startswith(pre):
                         image_map.setdefault(key + stem[len(pre):], f)
+                        image_map.setdefault((key + stem[len(pre):]).lower(), f)  # Windows no distingue mayúsculas
             elif kind == "audio" and low.startswith("audio/") and "/" in f[6:]:
                 folder, name = stem[6:].split("/", 1)
                 audio_map.setdefault(f"{folder.lower()}/{name}", f)
@@ -1291,7 +1364,8 @@ class Analyzer:
         game = {
             "engine": self.src.engine,
             "engine_version": (self.rm["meta"]["version"] if self.rm
-                               else self.gm["version"] if self.gm else renpy_version),
+                               else self.gm["version"] if self.gm
+                               else f"{self.cf['runtime']} (build {self.cf['build']})" if self.cf else renpy_version),
             "name": self.meta.get("config.name") or self.meta.get("config.window_title") or self.src.name,
             "version": self.meta.get("config.version"),
             "build_name": self.meta.get("build.name"),
@@ -1307,6 +1381,7 @@ class Analyzer:
         return {
             "schema": 1,
             "game": game,
+            "inventory": self.rm.get("inventory") if self.rm else None,
             "stats": stats,
             "files": files_out,
             "characters": chars_out,
@@ -1323,6 +1398,7 @@ class Analyzer:
             "translations": self.translations(),
             "warnings": _group_warnings(self.warnings),
             **({"gamemaker": self.gm} if self.gm else {}),
+            **({"clickteam": self.cf} if self.cf else {}),
         }
 
 

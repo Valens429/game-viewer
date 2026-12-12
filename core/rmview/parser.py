@@ -269,7 +269,7 @@ class Parser:
         rest = strip_colon(rest)
         toks = tokens(rest)
         image: list[str] = []
-        at = with_ = layer = tag = None
+        at = with_ = layer = tag = zorder = None
         k = 0
         if toks and toks[0] == "expression":
             k = 1
@@ -300,8 +300,17 @@ class Parser:
                 layer = toks[k + 1]
                 k += 2
                 continue
+            if tk == "zorder" and k + 1 < len(toks):
+                # `zorder -1`: el signo puede venir como token aparte
+                j = k + 1
+                zorder = toks[j]
+                if zorder in ("-", "+") and j + 1 < len(toks):
+                    zorder += toks[j + 1]
+                    j += 1
+                k = j + 1
+                continue
             k += 1
-        return m.ShowImage(self.file, ln.number, kw, " ".join(image), at, with_, layer, tag)
+        return m.ShowImage(self.file, ln.number, kw, " ".join(image), at, with_, layer, tag, zorder)
 
     def _audio_file(self, rest: str) -> str | None:
         toks = tokens(rest)

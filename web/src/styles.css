@@ -344,7 +344,10 @@ pre.code { margin: 0; white-space: pre-wrap; color: #b6c2d6; background: var(--b
 .textbox .who { font-weight: 700; margin-bottom: 4px; }
 .textbox .ctc { position: absolute; right: 14px; bottom: 6px; font-size: 11px; color: #aaa; animation: blink 1.2s infinite; }
 @keyframes blink { 50% { opacity: .2; } }
-.overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+.overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 12px; padding: 20px; overflow-y: auto; overflow-x: hidden; }
+/* centrado con margen automático: si no entra, se puede bajar hasta la última opción y subir hasta la primera (con justify-content:center las de arriba quedaban fuera de alcance) */
+.overlay > :first-child { margin-top: auto; }
+.overlay > :last-child { margin-bottom: auto; }
 .choices { display: flex; flex-direction: column; gap: 10px; width: min(620px, 92%); align-items: stretch; }
 .choice-btn { background: rgba(26, 32, 43, .95); color: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 11px 16px; font-size: 15px; text-align: center; cursor: pointer; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .choice-btn:hover { border-color: var(--accent); }
@@ -483,9 +486,32 @@ a.src-ref:hover { color: var(--accent, #6aa9ff); }
 :root[data-engine="renpy"] { --accent: #e0508f; --accent2: #f28cb6; }
 :root[data-engine="rpgmaker"] { --accent: #4f8fe8; --accent2: #7cc0f0; }
 :root[data-engine="gamemaker"] { --accent: #e0504a; --accent2: #f28a84; }
+:root[data-engine="clickteam"] { --accent: #e8a23a; --accent2: #f2c27c; }
 .engine-tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent2); padding: 0 14px 6px; margin-top: -4px; }
 .engine-chips { display: flex; gap: 8px; margin-top: 10px; }
 .chip-engine { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid; }
 .chip-engine.renpy { color: #f28cb6; border-color: #e0508f; background: color-mix(in srgb, #e0508f 14%, transparent); }
 .chip-engine.rpgmaker { color: #7cc0f0; border-color: #4f8fe8; background: color-mix(in srgb, #4f8fe8 14%, transparent); }
+.chip-engine.clickteam { color: #f2c27c; border-color: #e8a23a; background: color-mix(in srgb, #e8a23a 14%, transparent); }
 .chip-engine.gamemaker { color: #f28a84; border-color: #e0504a; background: color-mix(in srgb, #e0504a 14%, transparent); }
+/* ---- visor a tamaño completo y descarga ---- */
+.clickable { cursor: zoom-in; }
+.clickable:hover { border-color: var(--accent, #E07A9A); }
+.lightbox { position: fixed; inset: 0; z-index: 1000; background: rgba(4, 6, 12, 0.86); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.lb-box { display: flex; flex-direction: column; max-width: min(1200px, 100%); max-height: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lb-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.lb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+.lb-img { overflow: auto; display: flex; align-items: center; justify-content: center; padding: 12px; background: repeating-conic-gradient(#0002 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.lb-img img { max-width: 100%; max-height: calc(100vh - 140px); image-rendering: auto; }
+.btn-chip { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg3, #1b2230); color: inherit; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn-chip:hover { border-color: var(--accent, #E07A9A); }
+.builder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.builder-stage { display: inline-block; }
+
+/* inventario (RPG Maker) */
+.items-panel { display: flex; flex-direction: column; gap: 8px; }
+.items-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.items-search { width: 100%; }
+.item-row { display: flex; align-items: center; gap: 6px; }
+.item-row .item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-row input, .items-panel .gold input { width: 64px; min-width: 0; text-align: center; }

@@ -2,6 +2,7 @@ import { t } from "./i18n";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Analysis, Character, GraphNode, Label, Menu } from "./types";
 import { href, navigate } from "./router";
+import { STATIC_MODE } from "./browser/backend";
 
 type Ctx = {
   data: Analysis;
@@ -27,7 +28,7 @@ const AnalysisCtx = createContext<Ctx | null>(null);
 export function AnalysisProvider({ data, aid, children }: { data: Analysis; aid: string; children: ReactNode }) {
   const value = useMemo<Ctx>(() => {
     const link = (tab: string, arg?: string | null) => href(aid, tab, arg);
-    const canPreview = !!data.game.source_path && !aid.startsWith("local-");
+    const canPreview = (STATIC_MODE || !!data.game.source_path) && !aid.startsWith("local-");
     const imap = data.assets.image_map ?? {};
     const amap = data.assets.audio_map ?? {};
     return {

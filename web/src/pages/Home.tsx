@@ -6,6 +6,7 @@ import type { Analysis, AnalysisMeta } from "../types";
 import { fmt } from "../util";
 import { LangSwitch } from "../LangSwitch";
 import { APP_NAME, applyEngine } from "../engine";
+import { STATIC_MODE, analyzeEntries, analyzeZipFile, entriesFromInput, readDropped, startBackend } from "../browser/backend";
 
 export default function Home() {
   useEffect(() => applyEngine(null), []);
@@ -16,10 +17,17 @@ export default function Home() {
   const [drag, setDrag] = useState(false);
   const zipInput = useRef<HTMLInputElement>(null);
   const jsonInput = useRef<HTMLInputElement>(null);
+  const dirInput = useRef<HTMLInputElement>(null);
 
   const loadRecent = () => api.list().then(setRecent, () => setRecent([]));
   useEffect(() => {
-    loadRecent();
+    if (!STATIC_MODE) {
+      loadRecent();
+      return;
+    }
+    setRecent([]);
+    // arranca el "servidor" del navegador en segundo plano, para que el primer análisis no espere
+    startBackend().then(loadRecent, (e: Error) => setError(e.message));
   }, []);
 
   async function run(label: string, fn: () => Promise<AnalysisMeta>) {
@@ -41,7 +49,27 @@ export default function Home() {
       setError(t("Subí un archivo .zip con la carpeta del juego."));
       return;
     }
-    run(t("Analizando {name}…", { name: file.name }), () => api.analyzeZip(file));
+    run(t("Analizando {name}…", { name: file.name }), () => (STATIC_MODE ? analyzeZipFile(file) : api.analyzeZip(file)));
+  }
+
+  function onDirFiles(list: FileList | null | undefined) {
+    if (!list || !list.length) return;
+    const entries = entriesFromInput(list);
+    run(t("Analizando {name}…", { name: entries[0].rel.split("/")[0] }), () => analyzeEntries(entries));
+  }
+
+  async function onDropStatic(dt: DataTransfer) {
+    const first = dt.files[0];
+    if (dt.items.length === 1 && first && first.name.toLowerCase().endsWith(".zip")) return onZip(first);
+    setBusy(t("Leyendo la carpeta…"));
+    try {
+      const entries = await readDropped(dt);
+      if (!entries.length) throw new Error(t("No encontré archivos: soltá la carpeta del juego o un .zip."));
+      await run(t("Analizando {name}…", { name: entries[0].rel.split("/")[0] }), () => analyzeEntries(entries));
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
   }
 
   async function onJson(file: File | undefined) {
@@ -71,13 +99,14 @@ export default function Home() {
             <span className="chip-engine renpy">Ren'Py</span>
             <span className="chip-engine rpgmaker">RPG Maker</span>
             <span className="chip-engine gamemaker">GameMaker</span>
+            <span className="chip-engine clickteam">Clickteam Fusion</span>
           </div>
         </div>
       </header>
 
       <section className="card">
         <h2>{t("Analizar un juego")}</h2>
-        <form
+        {!STATIC_MODE && <form
           className="path-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -93,10 +122,31 @@ export default function Home() {
           <button type="submit" disabled={!!busy || !path.trim()}>
             {t("Analizar")}
           </button>
-        </form>
+        </form>}
         <p className="hint">
           {t("La carpeta del juego (donde está el .exe, el data.win o la carpeta game/), un proyecto de GameMaker (.yyp) o un archivo .zip.")}
         </p>
+        {STATIC_MODE && (
+          <div className="row-actions">
+            <button disabled={!!busy} onClick={() => dirInput.current?.click()}>
+              {t("Elegir la carpeta del juego")}
+            </button>
+            <button className="ghost" disabled={!!busy} onClick={() => zipInput.current?.click()}>
+              {t("Elegir un .zip")}
+            </button>
+            <input
+              ref={dirInput}
+              type="file"
+              hidden
+              multiple
+              webkitdirectory=""
+              onChange={(e) => {
+                onDirFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        )}
 
         <div
           className={`dropzone ${drag ? "drag" : ""}`}
@@ -108,12 +158,13 @@ export default function Home() {
           onDrop={(e) => {
             e.preventDefault();
             setDrag(false);
-            onZip(e.dataTransfer.files[0]);
+            if (STATIC_MODE) void onDropStatic(e.dataTransfer);
+            else onZip(e.dataTransfer.files[0]);
           }}
-          onClick={() => zipInput.current?.click()}
+          onClick={() => (STATIC_MODE ? dirInput.current?.click() : zipInput.current?.click())}
         >
-          <strong>{t("Arrastrá un .zip del juego acá")}</strong>
-          <span className="muted">{t("o hacé clic para elegirlo")}</span>
+          <strong>{STATIC_MODE ? t("Arrastrá la carpeta del juego (o un .zip) acá") : t("Arrastrá un .zip del juego acá")}</strong>
+          <span className="muted">{STATIC_MODE ? t("Todo se analiza en tu navegador: no se sube ningún archivo.") : t("o hacé clic para elegirlo")}</span>
           <input ref={zipInput} type="file" accept=".zip" hidden onChange={(e) => onZip(e.target.files?.[0])} />
         </div>
 
@@ -163,7 +214,7 @@ export default function Home() {
         </ul>
       </section>
       <p className="muted small center">
-        {t("Todo se procesa en tu PC y nunca se ejecuta código del juego. Lee")} <code>Data/*.rxdata</code> {t("y")}{" "}
+        {STATIC_MODE ? t("Todo se procesa en este navegador, sin subir nada, y nunca se ejecuta código del juego. Lee") : t("Todo se procesa en tu PC y nunca se ejecuta código del juego. Lee")} <code>Data/*.rxdata</code> {t("y")}{" "}
         <code>Game.rgssad</code> {t("(XP) y")} <code>data/*.json</code> {t("(MV/MZ), y muestra imágenes y audio aunque estén cifrados.")}
       </p>
     </div>

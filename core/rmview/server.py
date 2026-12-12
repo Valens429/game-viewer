@@ -39,24 +39,7 @@ class PathRequest(BaseModel):
     path: str
 
 
-def _meta(aid: str, ir: dict) -> dict:
-    g, s = ir["game"], ir["stats"]
-    return {
-        "id": aid, "name": g["name"], "version": g.get("version"), "origin": g.get("origin"),
-        "analyzed_at": g.get("analyzed_at"), "words": s["words"], "labels": s["labels"],
-        "menus": s["menus"], "endings": s["endings"],
-        "errors": sum(1 for w in ir["warnings"] if w["level"] == "error"),
-        "source_path": g.get("source_path"),
-    }
-
-
-MEDIA_TYPES = {
-    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
-    ".avif": "image/avif", ".gif": "image/gif", ".bmp": "image/bmp", ".svg": "image/svg+xml",
-    ".ogg": "audio/ogg", ".opus": "audio/ogg", ".mp3": "audio/mpeg", ".wav": "audio/wav",
-    ".flac": "audio/flac", ".m4a": "audio/mp4", ".webm": "video/webm", ".mp4": "video/mp4",
-    ".ogv": "video/ogg", ".ttf": "font/ttf", ".otf": "font/otf",
-}
+from .server_common import MEDIA_TYPES, meta_of as _meta  # noqa: E402
 
 
 class _AssetCache:
@@ -215,6 +198,22 @@ def create_app() -> FastAPI:
             raise HTTPException(500, f"No se pudo leer la room {name}: {exc}")
         if view is None:
             raise HTTPException(404, "Room no encontrada")
+        return view
+
+    @app.get("/api/analyses/{aid}/cfframe")
+    def get_cf_frame(aid: str, index: int):
+        """Clickteam Fusion: los objetos colocados en un frame, con posición, tamaño e imagen, para dibujarlo en Mundo."""
+        _check_id(aid)
+        src, _ = assets.get(aid)
+        cf = src.cf if src.engine == "clickteam" else None
+        if cf is None:
+            raise HTTPException(404, "No es un juego de Clickteam Fusion")
+        try:
+            view = cf.frame_view(index)
+        except (struct.error, IndexError, ValueError, KeyError) as exc:
+            raise HTTPException(500, f"No se pudo leer el frame {index}: {exc}")
+        if view is None:
+            raise HTTPException(404, "Frame no encontrado")
         return view
 
     @app.delete("/api/analyses/{aid}")

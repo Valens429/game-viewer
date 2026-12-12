@@ -123,6 +123,7 @@ class ShowImage(Stmt):
     with_: str | None = None
     layer: str | None = None  # onlayer
     tag: str | None = None  # as
+    zorder: str | None = None  # zorder (número o nombre de un define)
 
 
 @dataclass

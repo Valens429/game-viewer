@@ -1,5 +1,5 @@
-// Un solo visor para tres motores. Al abrir un juego se detecta el motor y la interfaz toma su color:
-// rosa para Ren'Py, azul para RPG Maker y rojo para GameMaker (ver `[data-engine]` en styles.css).
+// Un solo visor para cuatro motores. Al abrir un juego se detecta el motor y la interfaz toma su color:
+// rosa para Ren'Py, azul para RPG Maker, rojo para GameMaker y ámbar para Clickteam Fusion (ver `[data-engine]` en styles.css).
 
 export const APP_NAME = "Game Viewer";
 
@@ -7,6 +7,7 @@ export const ENGINES: Record<string, { name: string; color: string }> = {
   renpy: { name: "Ren'Py", color: "#e0508f" },
   rpgmaker: { name: "RPG Maker", color: "#4f8fe8" },
   gamemaker: { name: "GameMaker", color: "#e0504a" },
+  clickteam: { name: "Clickteam Fusion", color: "#e8a23a" },
 };
 
 const NEUTRAL = "#7a84c9";

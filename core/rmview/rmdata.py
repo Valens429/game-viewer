@@ -269,6 +269,24 @@ class Converter:
         self.vars.setdefault(ident, ("0", f"{label} {i:04d}" + (f": {name}" if name else "")))
         return ident
 
+    def inventory(self) -> dict:
+        """Todo lo que puede llevar el grupo (base de datos): ítems, armas y armaduras con nombre, más el oro.
+
+        Cada uno apunta a la variable del análisis que lo cuenta (`item3_pocion`, `arma2_espada`, `oro`…): al jugar,
+        cambiar la cantidad cambia esa variable. Las que el guion nunca usa también se pueden tener.
+        """
+        out: dict = {"gold": {"var": "oro", "currency": self.currency or None}}
+        for key, kind, table in (("items", "item", self.items), ("weapons", "weapon", self.weapons), ("armors", "armor", self.armors)):
+            rows = []
+            for i, e in enumerate(table):
+                if i == 0 or not isinstance(e, dict) or not (e.get("name") or "").strip():
+                    continue
+                prefix = {"item": "item", "weapon": "arma", "armor": "armadura"}[kind]
+                rows.append({"id": i, "name": e["name"], "var": _ident(prefix, i, e["name"]),
+                             "icon": e.get("iconIndex") or None, "key": bool(kind == "item" and e.get("itypeId") == 2)})
+            out[key] = rows
+        return out
+
     def gold(self) -> str:
         self.vars.setdefault("oro", ("0", "Oro" + (f" ({self.currency})" if self.currency else "")))
         return "oro"
@@ -1027,6 +1045,7 @@ def convert(src) -> dict:
             "currency": cv.currency,
         },
         "map_names": cv.map_names,
+        "inventory": cv.inventory(),
     }
 
 

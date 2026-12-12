@@ -1,7 +1,8 @@
 import { t } from "../i18n";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { parseDefault, type Env, type Py } from "../pyeval";
-import { SpriteView, type Picks } from "../sprites";
+import { downloadBlob, Lightbox, composeToBlob } from "../lightbox";
+import { realPath, SpriteView, type Picks } from "../sprites";
 import { useAnalysis } from "../store";
 import type { SpriteNode } from "../types";
 import { fmt } from "../util";
@@ -58,6 +59,28 @@ function Builder({ tag }: { tag: string }) {
   const sp = data.assets.sprites!;
   const c = sp.characters.find((x) => x.tag === tag)!;
   const [doll, setDoll] = useState(c.dolls[0]);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [big, setBig] = useState<{ src: string; title: string; filename: string; revoke?: boolean } | null>(null);
+  const closeBig = () => {
+    if (big?.revoke) URL.revokeObjectURL(big.src);
+    setBig(null);
+  };
+  const compose = () => (viewRef.current ? composeToBlob(viewRef.current) : Promise.resolve(null));
+  const armadoName = `${tag}-${doll.replace(/\s+/g, "_")}.png`;
+  const onPreview = async () => {
+    const blob = await compose();
+    if (blob) setBig({ src: URL.createObjectURL(blob), title: `${tag} · ${doll}`, filename: armadoName, revoke: true });
+  };
+  const onDownload = async () => {
+    const blob = await compose();
+    if (blob) downloadBlob(blob, armadoName);
+  };
+  // análisis viejos guardan las piezas como "../images/x.png": se buscan contra los archivos del juego
+  const pieceUrl = (f: string) => assetUrl(realPath(data.assets.files.image, f));
+  const openPiece = (f: string) => {
+    const src = pieceUrl(f);
+    if (src) setBig({ src, title: f.split("/").pop()!, filename: f.split("/").pop()! });
+  };
 
   const defaults = useMemo(() => {
     const env: Env = {};
@@ -84,7 +107,9 @@ function Builder({ tag }: { tag: string }) {
   return (
     <div className="builder">
       <div className="builder-view">
-        <SpriteView name={doll} env={env} picks={picks} height={380} />
+        <div ref={viewRef} className="builder-stage">
+          <SpriteView name={doll} env={env} picks={picks} height={380} />
+        </div>
       </div>
       <div className="builder-ctl">
         <label className="var-cell wide">
@@ -123,6 +148,10 @@ function Builder({ tag }: { tag: string }) {
             </select>
           </label>
         ))}
+        <div className="builder-actions">
+          <button className="btn-chip" onClick={onPreview}>{t("Ver en grande")}</button>
+          <button className="btn-chip" onClick={onDownload}>{t("Descargar PNG")}</button>
+        </div>
         <p className="muted small">
           {t("{p} pose(s) · {q} pieza(s) · {i} imágenes", { p: c.dolls.length, q: c.parts.length, i: fmt(c.files.length) })}
         </p>
@@ -131,14 +160,15 @@ function Builder({ tag }: { tag: string }) {
         <h3 className="small muted">{t("Todas las piezas")} ({c.files.length + c.extras.length})</h3>
         <div className="gallery small-thumbs">
           {[...c.files, ...c.extras].slice(0, 300).map((f) => (
-            <figure key={f} title={f}>
-              <img loading="lazy" src={assetUrl(f) ?? undefined} alt="" />
+            <figure key={f} title={f} className="clickable" onClick={() => openPiece(f)}>
+              <img loading="lazy" src={pieceUrl(f) ?? undefined} alt="" />
               <figcaption>{f.split("/").pop()!.replace(/\.[^.]+$/, "")}</figcaption>
             </figure>
           ))}
         </div>
         {c.files.length + c.extras.length > 300 && <p className="muted small">{t("Mostrando 300.")}</p>}
       </div>
+      {big && <Lightbox src={big.src} title={big.title} filename={big.filename} onClose={closeBig} />}
     </div>
   );
 }

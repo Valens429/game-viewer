@@ -2,7 +2,8 @@ import { t } from "../i18n";
 import { useMemo, useState } from "react";
 import { Empty, LabelLink } from "../components";
 import { useAnalysis } from "../store";
-import type { BodyNode } from "../types";
+import type { BodyNode, Character } from "../types";
+import { CharFace, useRenpyFace } from "../charface";
 import { fmt, stripTags } from "../util";
 
 /** RPG Maker: el rostro que más usa cada personaje (de los mensajes del guion). */
@@ -27,7 +28,14 @@ function useFaces(): Map<string, string> {
   }, [data]);
 }
 
-function Avatar({ face, color, name }: { face?: string; color: string; name: string }) {
+/** Ren'Py: cara por imagen lateral o recorte del sprite; si no hay ninguna, la inicial. */
+function RenpyAvatar({ c, size = 40 }: { c: Character; size?: number }) {
+  const face = useRenpyFace(c);
+  if (face) return <CharFace c={c} size={size} />;
+  return <Avatar color={c.color} name={c.name} size={size} />;
+}
+
+function Avatar({ face, color, name, size }: { face?: string; color: string; name: string; size?: number }) {
   const { assetUrl } = useAnalysis();
   const [file, idx] = (face ?? "").split("#");
   const src = face ? assetUrl(file) : null;
@@ -37,10 +45,10 @@ function Avatar({ face, color, name }: { face?: string; color: string; name: str
       idx === undefined
         ? { backgroundImage: `url("${src}")`, backgroundSize: "contain" }
         : { backgroundImage: `url("${src}")`, backgroundSize: "400% 200%", backgroundPosition: `${((i % 4) / 3) * 100}% ${Math.floor(i / 4) * 100}%` };
-    return <div className="char-avatar face" style={{ ...style, borderColor: color }} />;
+    return <div className="char-avatar face" style={{ ...style, borderColor: color, ...(size ? { width: size, height: size } : {}) }} />;
   }
   return (
-    <div className="char-avatar" style={{ background: color }}>
+    <div className="char-avatar" style={{ background: color, ...(size ? { width: size, height: size, fontSize: size * 0.42 } : {}) }}>
       {(name || "?").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 1).toUpperCase() || "?"}
     </div>
   );
@@ -77,7 +85,7 @@ export default function Characters({ selected }: { selected: string | null }) {
         <div className="char-grid">
           {list.map((c) => (
             <a key={c.id} href={link("personajes", c.id)} className={`char-card ${selected === c.id ? "active" : ""}`}>
-              <Avatar face={faces.get(c.id)} color={c.color} name={c.name} />
+              {rm ? <Avatar face={faces.get(c.id)} color={c.color} name={c.name} /> : <RenpyAvatar c={c} />}
               <div className="char-info">
                 <strong style={{ color: c.color }}>{c.name}</strong>
                 <span className="small muted">
@@ -110,6 +118,7 @@ export default function Characters({ selected }: { selected: string | null }) {
 function CharDetail({ id }: { id: string }) {
   const { data, chars, link } = useAnalysis();
   const c = chars.get(id)!;
+  const faces = useFaces();
   const [limit, setLimit] = useState(100);
   const lines = useMemo(() => data.dialogue.filter((d) => d.who === id), [data, id]);
   return (
@@ -117,7 +126,14 @@ function CharDetail({ id }: { id: string }) {
       <a className="icon-btn close" href={link("personajes")}>
         ✕
       </a>
-      <h2 style={{ color: c.color }}>{c.name}</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+        {data.game.engine === "rpgmaker" ? (
+          <Avatar face={faces.get(c.id)} color={c.color} name={c.name} size={72} />
+        ) : (
+          <RenpyAvatar c={c} size={72} />
+        )}
+        <h2 style={{ color: c.color, margin: 0 }}>{c.name}</h2>
+      </div>
       <p className="small muted">
         {c.defined && c.file ? (
           <>

@@ -18,6 +18,17 @@ type Ctx = {
 
 const MAX_DEPTH = 12;
 
+const KW = new Set(["True", "False", "None", "and", "or", "not", "in", "is", "if", "else"]);
+/** Copia del entorno con las variables que nombra `cond` y no tienen valor puestas en falso. */
+function withMissingFalse(cond: string, env: Env): Env {
+  const out: Env = { ...env };
+  for (const m of cond.replace(/(["'])(?:\\.|(?!\1).)*\1/g, "").matchAll(/[A-Za-z_][A-Za-z0-9_]*/g)) {
+    const name = m[0];
+    if (!KW.has(name) && !(name in out)) out[name] = false;
+  }
+  return out;
+}
+
 function resolve(n: SpriteNode, c: Ctx, depth = 0): SpriteNode | null {
   if (depth > MAX_DEPTH) return null;
   if (n.k === "switch") {
@@ -26,7 +37,13 @@ function resolve(n: SpriteNode, c: Ctx, depth = 0): SpriteNode | null {
       try {
         ok = evalBool(cs.cond, c.env);
       } catch {
-        ok = false; // no se sabe: se toma como falsa
+        // Variable sin valor (se empezó a mitad del juego): las banderas de los sprites ("mshadow == False",
+        // "blush") arrancan en falso, así que se reintenta con las que faltan como falsas.
+        try {
+          ok = evalBool(cs.cond, withMissingFalse(cs.cond, c.env));
+        } catch {
+          ok = false;
+        }
       }
       if (ok) return resolve(cs.n, c, depth + 1);
     }
@@ -76,13 +93,13 @@ function render(
   if (r.k === "text") return r.text ? <div key={key} style={{ ...pos, color: "#fff", whiteSpace: "pre" }}>{r.text}</div> : null;
   if (r.k === "file") {
     const u = c.url(r.path);
-    return u ? <img key={key} src={u} alt="" draggable={false} style={pos} /> : null;
+    return u ? <img key={key} src={u} alt="" draggable={false} style={pos} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null;
   }
   if (r.k === "ref") {
     // imagen suelta por nombre ("eileen happy" → archivo)
     const f = c.byName(r.name);
     const u = f ? c.url(f) : null;
-    return u ? <img key={key} src={u} alt={r.name} draggable={false} style={pos} /> : null;
+    return u ? <img key={key} src={u} alt={r.name} draggable={false} style={pos} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null;
   }
   if (r.k === "xform") {
     const xz = r.xzoom ?? r.zoom ?? 1;
@@ -130,14 +147,35 @@ function render(
 }
 
 const lowerCache = new WeakMap<object, Map<string, string>>();
-/** Ruta real de un archivo de imagen, sin importar mayúsculas (Windows y Ren'Py no las distinguen). */
-function realPath(files: string[], p: string): string {
+/**
+ * Ruta real de un archivo de imagen, sin importar mayúsculas (Windows y Ren'Py no las distinguen).
+ * Ren'Py resuelve "../images/x.png", "./x.png" o "/x.png" contra game/ (y busca también en images/);
+ * si nada coincide se prueba por el final de la ruta, siempre que no sea ambiguo.
+ */
+export function realPath(files: string[], p: string): string {
   let m = lowerCache.get(files);
   if (!m) {
-    m = new Map(files.map((f) => [f.toLowerCase(), f]));
+    m = new Map();
+    const dup = new Set<string>();
+    for (const f of files) {
+      const lf = f.toLowerCase();
+      m.set(lf, f);
+      if (lf.includes("/game/")) m.set(lf.split("/game/")[1], f); // relativa a game/
+    }
+    const suf = new Map<string, string>();
+    for (const f of files) {
+      const parts = f.toLowerCase().split("/");
+      for (let i = 1; i < parts.length; i++) {
+        const k = parts.slice(i).join("/");
+        if (suf.has(k) && suf.get(k) !== f) dup.add(k);
+        else suf.set(k, f);
+      }
+    }
+    for (const [k, f] of suf) if (!dup.has(k) && !m.has(k)) m.set(k, f);
     lowerCache.set(files, m);
   }
-  const k = p.toLowerCase().replace(/\\/g, "/").replace(/^\/+/, "");
+  let k = p.toLowerCase().replace(/\\/g, "/");
+  while (/^(\.\.\/|\.\/|\/)/.test(k)) k = k.replace(/^(\.\.\/|\.\/|\/)/, "");
   return m.get(k) ?? m.get("images/" + k) ?? p;
 }
 
@@ -288,6 +326,19 @@ export function Placed({ image, at, env, W, H }: { image: string; at?: string | 
   // `show console_text "hola"`: el texto entre comillas es un parámetro, no parte del nombre
   const param = /\s+(["'])(.*)\1\s*$/.exec(image);
   if (param) image = image.slice(0, param.index);
+  // `show "gui/x.png"` / `scene Image("bg.png")`: una ruta de archivo en vez de un nombre de imagen
+  const lit = /^(?:Image\s*\(\s*)?(["'])(.+?\.(?:png|jpe?g|webp|avif|gif|bmp))\1/i.exec(image);
+  if (lit) {
+    const u = assetUrl(realPath(data.assets.files.image, lit[2]));
+    if (u) {
+      const pl = mergeAt(at, sp?.transforms, sp?.pos_alias);
+      return (
+        <div style={{ position: "absolute", left: pl.xpos ? toPx(pl.xpos, W) : 0, top: pl.ypos ? toPx(pl.ypos, H) : 0 }}>
+          <img src={u} alt={lit[2]} draggable={false} style={{ display: "block" }} />
+        </div>
+      );
+    }
+  }
   const sn = spriteName(image, sp?.defs);
   const top: SpriteNode | null = sn ? sp!.defs[sn].node : exprNode(image);
   if (top?.k === "color" && !top.size) return <div style={{ position: "absolute", inset: 0, background: top.color }} />;

@@ -16,7 +16,7 @@ export type BodyNode =
   | { t: "jump" | "call"; line: number; target: string; text: string; dynamic: boolean }
   | { t: "screen"; line: number; screen: string; show: boolean }
   | { t: "return"; line: number; expr: string | null }
-  | { t: "scene" | "show" | "hide"; line: number; image: string; at: string | null; with: string | null; layer?: string | null; tag?: string | null }
+  | { t: "scene" | "show" | "hide"; line: number; image: string; at: string | null; with: string | null; layer?: string | null; tag?: string | null; zorder?: number | null }
   | { t: "audio"; line: number; action: string; channel: string; file: string | null }
   | { t: "python"; line: number; code: string }
   | { t: "label"; line: number; name: string }
@@ -196,10 +196,15 @@ export type SpriteData = {
   }[];
 };
 
+export type InventoryRow = { id: number; name: string; var: string; icon: number | null; key: boolean };
+/** RPG Maker: todo lo que el grupo puede llevar (base de datos), cada cosa ligada a la variable que la cuenta. */
+export type Inventory = { gold: { var: string; currency: string | null }; items: InventoryRow[]; weapons: InventoryRow[]; armors: InventoryRow[] };
+
 export type Analysis = {
   schema: number;
+  inventory?: Inventory | null;
   game: {
-    engine?: "rpgmaker" | "renpy" | "gamemaker";
+    engine?: "rpgmaker" | "renpy" | "gamemaker" | "clickteam";
     engine_version?: string | null;
     name: string;
     version: string | null;
@@ -273,6 +278,49 @@ export type Analysis = {
   warnings: Warning[];
   /** Solo en juegos de GameMaker: lo que se leyó del data.win. */
   gamemaker?: GmInfo;
+  /** Solo en juegos de Clickteam Fusion: lo que se leyó del .exe / .ccn. */
+  clickteam?: CfInfo;
+};
+
+export type CfInstance = {
+  id: number;
+  object: number;
+  name: string | null;
+  type: string | null;
+  x: number;
+  y: number;
+  w: number | null;
+  h: number | null;
+  layer: number;
+  image: string | null;
+  text: string | null;
+  color: number[] | null;
+};
+
+export type CfFrame = {
+  index: number;
+  name: string;
+  width: number;
+  height: number;
+  background: number[];
+  layers: { name: string; flags: number; x: number; y: number }[];
+  instances: CfInstance[];
+};
+
+export type CfInfo = {
+  kind: "clickteam";
+  name: string;
+  author: string;
+  copyright: string;
+  editor_file: string;
+  target_file: string;
+  unicode: boolean;
+  build: number;
+  runtime: string;
+  window: { width: number; height: number };
+  counts: { frames: number; images: number; sounds?: number; musics?: number; fonts?: number };
+  frames: { index: number; name: string; width: number; height: number; background: number[]; instances: number }[];
+  images: { handle: number; width: number; height: number; mode: number; file: string }[];
 };
 
 export type GmSprite = {

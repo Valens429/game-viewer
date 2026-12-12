@@ -6,6 +6,10 @@ import { MoreMarker, useProgressive } from "../progressive";
 import { useAnalysis } from "../store";
 import type { GmDialogCandidate, GmSprite } from "../types";
 import { fmt } from "../util";
+import { Lightbox } from "../lightbox";
+
+type Big = { src: string; title: string; filename: string };
+const fname = (f: string, fallback: string) => f.split("/").pop() || fallback;
 
 /** El sistema de diálogo que se detectó en el código (§6 del plan): de ahí salen el guion y los personajes. */
 function DialogPanel() {
@@ -230,6 +234,8 @@ export function GmAssets() {
 }
 
 function SpriteGallery({ sprites }: { sprites: GmSprite[] }) {
+  const { assetUrl } = useAnalysis();
+  const [big, setBig] = useState<Big | null>(null);
   const pg = useProgressive(sprites.length, 60, sprites);
   if (sprites.length === 0) return <Empty>{t("No hay sprites con ese nombre.")}</Empty>;
   return (
@@ -237,15 +243,24 @@ function SpriteGallery({ sprites }: { sprites: GmSprite[] }) {
       <p className="muted small">{t("Pasá el mouse por encima de un sprite para verlo animado.")}</p>
       <div className="gallery gm-gallery">
         {sprites.slice(0, pg.count).map((s) => (
-          <SpriteCard key={s.name} s={s} />
+          <SpriteCard
+            key={s.name}
+            s={s}
+            onOpen={(frame) => {
+              const f = `sprites/${s.name}/${frame}.png`;
+              const src = assetUrl(f);
+              if (src) setBig({ src, title: `${s.name} · ${s.width}×${s.height}`, filename: s.frames > 1 ? `${s.name}_${frame}.png` : `${s.name}.png` });
+            }}
+          />
         ))}
       </div>
+      {big && <Lightbox src={big.src} title={big.title} filename={big.filename} onClose={() => setBig(null)} />}
       {pg.more && <MoreMarker sentinel={pg.sentinel} shown={pg.count} total={sprites.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
     </section>
   );
 }
 
-function SpriteCard({ s }: { s: GmSprite }) {
+function SpriteCard({ s, onOpen }: { s: GmSprite; onOpen: (frame: number) => void }) {
   const { assetUrl } = useAnalysis();
   const [hover, setHover] = useState(false);
   const [frame, setFrame] = useState(0);
@@ -261,7 +276,7 @@ function SpriteCard({ s }: { s: GmSprite }) {
   }, [hover, s.frames, s.speed]);
   const file = s.file ? `sprites/${s.name}/${frame}.png` : null;
   return (
-    <figure title={`${s.name} · ${s.width}×${s.height}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <figure className={file ? "clickable" : undefined} title={`${s.name} · ${s.width}×${s.height}`} onClick={() => file && onOpen(frame)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       {file ? <img loading="lazy" src={assetUrl(file)!} alt={s.name} /> : <div className="gm-noimg">{s.kind !== "normal" ? s.kind : t("sin imagen")}</div>}
       <figcaption>
         {s.name}
@@ -274,18 +289,17 @@ function SpriteCard({ s }: { s: GmSprite }) {
   );
 }
 
-function Gallery({ items }: { items: { name: string; file: string; sub?: string }[] }) {
+export function Gallery({ items }: { items: { name: string; file: string; sub?: string }[] }) {
   const { assetUrl } = useAnalysis();
+  const [big, setBig] = useState<Big | null>(null);
   const pg = useProgressive(items.length, 30, items);
   if (items.length === 0) return <Empty>{t("No hay nada para mostrar.")}</Empty>;
   return (
     <section className="card">
       <div className="gallery gm-gallery big">
         {items.slice(0, pg.count).map((it) => (
-          <figure key={it.file} title={it.file}>
-            <a href={assetUrl(it.file)!} target="_blank" rel="noreferrer">
-              <img loading="lazy" src={assetUrl(it.file)!} alt={it.name} />
-            </a>
+          <figure key={it.file} title={it.file} className="clickable" onClick={() => setBig({ src: assetUrl(it.file)!, title: it.name, filename: fname(it.file, `${it.name}.png`) })}>
+            <img loading="lazy" src={assetUrl(it.file)!} alt={it.name} />
             <figcaption>
               {it.name}
               {it.sub && <span className="gm-sub">{it.sub}</span>}
@@ -293,6 +307,7 @@ function Gallery({ items }: { items: { name: string; file: string; sub?: string 
           </figure>
         ))}
       </div>
+      {big && <Lightbox src={big.src} title={big.title} filename={big.filename} onClose={() => setBig(null)} />}
       {pg.more && <MoreMarker sentinel={pg.sentinel} shown={pg.count} total={items.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
     </section>
   );

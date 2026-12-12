@@ -40,6 +40,22 @@ def _num(node: ast.AST) -> float | None:
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         v = _num(node.operand)
         return -v if v is not None else None
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd):
+        return _num(node.operand)
+    # aritmética simple de constantes: `(500+20, 980-88)`, `1920/2`, `300*2`
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv)):
+        a, b = _num(node.left), _num(node.right)
+        if a is None or b is None:
+            return None
+        if isinstance(node.op, ast.Add):
+            return a + b
+        if isinstance(node.op, ast.Sub):
+            return a - b
+        if isinstance(node.op, ast.Mult):
+            return a * b
+        if b == 0:
+            return None
+        return a / b if isinstance(node.op, ast.Div) else a // b
     return None
 
 
@@ -54,6 +70,10 @@ def _pair(node: ast.AST) -> list[float] | None:
 def _string(node: ast.AST) -> str | None:
     if isinstance(node, ast.Call) and _name(node.func) in ("_", "__") and node.args:  # textos traducibles
         node = node.args[0]
+    # `"gui/textbox%s.webp" % screen_size`: se toma la variante de PC (sin sufijo)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) \
+            and isinstance(node.left.value, str) and node.left.value.count("%s") == 1:
+        return node.left.value.replace("%s", "")
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
@@ -490,7 +510,9 @@ def parse_atl_images(text: str) -> dict[str, dict]:
                     first = d.group(2)
                 continue
             if t.startswith(_ATL_STOP) or "contains" in t:
-                stopped = first is not None or t.startswith(_ATL_STOP)
+                # `choice:`, `on idle:`, `parallel:`, `block:` solo abren un bloque: la imagen viene adentro
+                structural = re.match(r"(choice|on\s+\w+|parallel|block|contains)\b", t) is not None or "contains" in t
+                stopped = first is not None or (t.startswith(_ATL_STOP) and not structural)
                 continue
             for pm in _ATL_PROP.finditer(t):
                 props.setdefault(pm.group(1), pm.group(2))

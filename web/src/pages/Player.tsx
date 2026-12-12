@@ -4,7 +4,7 @@ import { evalBool, evaluate, execPython, parseDefault, repr, type Env, type Py }
 import { RMMapView } from "../rmmap";
 import { BUILTIN_AT, Placed } from "../sprites";
 import { useAnalysis } from "../store";
-import type { BodyChoice, BodyNode, Label } from "../types";
+import type { BodyChoice, BodyNode, Inventory, Label } from "../types";
 import { stripTags } from "../util";
 
 /**
@@ -15,7 +15,7 @@ import { stripTags } from "../util";
 
 type Frame = { nodes: BodyNode[]; i: number; label: string; kind: "label" | "block"; call: boolean };
 /** Una imagen en pantalla: [tag, imagen, posición, capa]. La capa "master" es la de siempre. */
-type Shown = [string, string, string?, string?];
+type Shown = [string, string, string?, string?, number?];
 type Layers = { scene: string | null; sceneAt?: string | null; shows: Shown[] };
 const layerOf = (x: Shown) => x[3] ?? "master";
 
@@ -90,6 +90,8 @@ function interpolate(text: string, env: Env): string {
 }
 
 class Machine {
+  /** Respuesta automática a las condiciones que no se pueden calcular (Ctrl + Sí/No); null = preguntar. */
+  auto: boolean | "skip" | null = null;
   constructor(
     private labels: Map<string, Label>,
     private nextLabel: Map<string, string | null>,
@@ -151,7 +153,14 @@ class Machine {
       }
       const node = f.nodes[f.i];
       const stop = this.step(s, f, node);
-      if (stop) return s;
+      if (stop) {
+        // Ctrl + Sí/No: las condiciones que no se pueden calcular se contestan solas con esa respuesta
+        if (s.pending.t === "ask" && this.auto !== null) {
+          while (this.applyAnswer(s, this.auto));
+          continue;
+        }
+        return s;
+      }
     }
     s.pending = { t: "end", reason: tr("Se cortó: el guion da muchas vueltas sin mostrar nada (¿un bucle?)."), label: this.here(s) };
     return s;
@@ -301,11 +310,16 @@ class Machine {
     return false;
   }
 
-  /** El usuario contestó si una condición se cumple. */
-  answer(s: State, yes: boolean): State {
+  /** Aplica la respuesta a la condición pendiente. Devuelve true si enseguida aparece otra condición sin calcular. */
+  applyAnswer(s: State, yes: boolean | "skip"): boolean {
     const p = s.pending;
-    if (p.t !== "ask") return s;
+    if (p.t !== "ask") return false;
     const f = s.stack[s.stack.length - 1];
+    // ignorar: se salta todo el if / while sin entrar a ninguna rama
+    if (yes === "skip") {
+      f.i++;
+      return false;
+    }
     if (p.node.t === "while") {
       if (yes) s.stack.push({ nodes: p.node.body, i: 0, label: f.label, kind: "block", call: false });
       else f.i++;
@@ -313,7 +327,18 @@ class Machine {
       if (yes) {
         f.i++;
         s.stack.push({ nodes: p.node.branches[p.branch].body, i: 0, label: f.label, kind: "block", call: false });
-      } else if (this.branch(s, f, p.node, p.branch + 1)) return s;
+      } else if (this.branch(s, f, p.node, p.branch + 1)) return true;
+    }
+    return false;
+  }
+
+  /** El usuario contestó si una condición se cumple. `all`: contestar igual todas las que falten. */
+  answer(s: State, yes: boolean | "skip", all = false): State {
+    if (s.pending.t !== "ask") return s;
+    if (all) this.auto = yes;
+    if (this.applyAnswer(s, yes)) {
+      if (this.auto === null) return s;
+      while (this.applyAnswer(s, this.auto));
     }
     return this.run(s);
   }
@@ -344,7 +369,7 @@ class Machine {
       }
       else s.layers = { ...s.layers, shows: node.image ? [...rest, [`scene:${L}`, node.image, node.at ? `at:${node.at}` : undefined, L]] : rest };
     } else if (node.t === "show") {
-      this.show(s, node.image, node.at ? `at:${node.at}` : undefined, node.layer ?? undefined, node.tag ?? undefined);
+      this.show(s, node.image, node.at ? `at:${node.at}` : undefined, node.layer ?? undefined, node.tag ?? undefined, node.zorder ?? undefined);
     } else if (node.t === "hide") {
       const tag = node.tag ?? node.image.split(/\s+/)[0];
       const L = node.layer ?? "master";
@@ -374,7 +399,7 @@ class Machine {
   inferStage(target: string, env: Env, preds: Map<string, string[]>): { layers: Layers; from: string } | null {
     const seen = new Set<string>([target]);
     const go = (t: string, depth: number): { s: State; from: string } | null => {
-      if (depth > 6) return null;
+      if (depth > 40) return null;
       for (const p of preds.get(t) ?? []) {
         if (seen.has(p)) continue;
         seen.add(p);
@@ -394,6 +419,27 @@ class Machine {
     };
     const r = go(target, 0);
     return r && (r.s.layers.scene || r.s.layers.shows.length) ? { layers: r.s.layers, from: r.from } : null;
+  }
+
+  /**
+   * Cuando los saltos hacia atrás no dan ningún fondo (labels a las que se llega con `jump expression` o desde un
+   * menú del mapa), se usa el último fondo que pone una label anterior del mismo archivo; y si no hay, el de la
+   * siguiente. En estos juegos las labels de un mismo archivo comparten el escenario.
+   */
+  inferFromFile(target: string, env: Env): { layers: Layers; from: string } | null {
+    const t = this.labels.get(target);
+    if (!t) return null;
+    const same = [...this.labels.values()].filter((l) => l.file === t.file && l.name !== target).sort((a, b) => a.line - b.line);
+    const before = same.filter((l) => l.line < t.line).reverse();
+    const after = same.filter((l) => l.line > t.line);
+    for (const l of [...before, ...after]) {
+      const own = this.scratch(env);
+      this.replay(own, l.body, "", 0);
+      // solo el fondo (un `scene`, o un `show bg …` que hace de fondo): los personajes de otra label no tienen por qué estar acá
+      const bgs = own.layers.shows.filter((x) => /^bg\s/i.test(x[1]));
+      if (own.layers.scene || bgs.length) return { layers: { scene: own.layers.scene, sceneAt: own.layers.sceneAt, shows: bgs }, from: l.name };
+    }
+    return null;
   }
 
   private scratch(env: Env): State {
@@ -453,14 +499,14 @@ class Machine {
     return false;
   }
 
-  show(s: State, image: string, pos?: string, layer?: string, tagAs?: string) {
+  show(s: State, image: string, pos?: string, layer?: string, tagAs?: string, z?: number) {
     const tag = tagAs ?? image.split(/\s+/)[0];
     const L = layer ?? "master";
     const same = (x: Shown) => x[0] === tag && layerOf(x) === L;
     const prev = s.layers.shows.find(same);
     const shows = s.layers.shows.filter((x) => !same(x));
     // si ya estaba, queda en su lugar (Ren'Py no lo pasa adelante)
-    const entry: Shown = [tag, image, pos ?? prev?.[2], layer];
+    const entry: Shown = [tag, image, pos ?? prev?.[2], layer, z ?? prev?.[4]];
     const at = prev ? s.layers.shows.indexOf(prev) : -1;
     if (at >= 0) shows.splice(at, 0, entry);
     else shows.push(entry);
@@ -576,13 +622,14 @@ export default function Player({ start }: { start: string | null }) {
     // empezar a mitad de capítulo: si la label no pone su propio fondo, se arma con lo que dejaron las anteriores
     const l = labels.get(entry);
     if (l && !setsScene(l.body)) {
-      const inf = machine.inferStage(entry, env, preds);
+      const inf = machine.inferStage(entry, env, preds) ?? machine.inferFromFile(entry, env);
       if (inf) {
         s.layers = inf.layers;
         s.inferred = inf.from;
       }
     }
     setHistory([]);
+    machine.auto = null;
     setState(machine.run(s));
   }
 
@@ -605,7 +652,7 @@ export default function Player({ start }: { start: string | null }) {
       }}
       onNext={() => act((s) => machine.run(s))}
       onChoose={(c) => act((s) => machine.choose(s, c))}
-      onAnswer={(yes) => act((s) => machine.answer(s, yes))}
+      onAnswer={(yes, all) => act((s) => machine.answer(s, yes, all))}
       onGoto={(t, call) => act((s) => machine.goto(s, t, call))}
       onSetVar={(k, v) =>
         act((s) => {
@@ -752,7 +799,7 @@ function Stage(props: {
   onBack: () => void;
   onNext: () => void;
   onChoose: (c: BodyChoice) => void;
-  onAnswer: (yes: boolean) => void;
+  onAnswer: (yes: boolean | "skip", all?: boolean) => void;
   onGoto: (target: string, call: boolean) => void;
   onSetVar: (k: string, v: Py | undefined) => void;
   onRestart: () => void;
@@ -769,7 +816,7 @@ function Stage(props: {
   const p = state.pending;
   const [sound, setSound] = useState(true);
   const [showHidden, setShowHidden] = useState(false);
-  const [panel, setPanel] = useState<"vars" | "log" | null>(null);
+  const [panel, setPanel] = useState<"vars" | "items" | "log" | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
 
   const [W, H] = ctx.data.assets.sprites?.screen ?? [1280, 720];
@@ -849,6 +896,11 @@ function Stage(props: {
         <button className={`btn ghost ${panel === "vars" ? "on" : ""}`} onClick={() => setPanel(panel === "vars" ? null : "vars")}>
           𝑥 {tr("Variables")}
         </button>
+        {ctx.data.inventory && (
+          <button className={`btn ghost ${panel === "items" ? "on" : ""}`} onClick={() => setPanel(panel === "items" ? null : "items")}>
+            🎒 {tr("Items")}
+          </button>
+        )}
         <button className={`btn ghost ${panel === "log" ? "on" : ""}`} onClick={() => setPanel(panel === "log" ? null : "log")}>
           ☰ {tr("Historial")}
         </button>
@@ -865,10 +917,13 @@ function Stage(props: {
             {rmPlace && (
               <RMMapView aid={ctx.aid} mapId={rmPlace.map} focus={rmPlace.ev} env={state.env} W={W} H={H} assetUrl={ctx.assetUrl} />
             )}
+            {orderLayers(state.layers.shows).filter((x) => (x[4] ?? 0) < 0 && layerOf(x) === "master").map(([tag, image, pos, layer]) => (
+              <Placed key={`${layer ?? ""}/${tag}`} image={image} at={pos ? (pos.startsWith("at:") ? pos.slice(3) : `pos:${pos}`) : null} env={state.env} W={W} H={H} />
+            ))}
             {state.layers.scene && !(rmPlace && state.layers.scene.startsWith("parallax ")) && (
               <Placed image={state.layers.scene} at={state.layers.sceneAt} env={state.env} W={W} H={H} />
             )}
-            {orderLayers(state.layers.shows).map(([tag, image, pos, layer]) => (
+            {orderLayers(state.layers.shows).filter((x) => (x[4] ?? 0) >= 0 || layerOf(x) !== "master").map(([tag, image, pos, layer]) => (
               <Placed key={`${layer ?? ""}/${tag}`} image={image} at={pos ? (pos.startsWith("at:") ? pos.slice(3) : `pos:${pos}`) : null} env={state.env} W={W} H={H} />
             ))}
           </div>
@@ -920,12 +975,16 @@ function Stage(props: {
                 <p>{tr("No sé calcular esta condición:")}</p>
                 <code className="cond">{p.cond}</code>
                 <p className="muted small">{tr("¿Se cumple?")}</p>
+                <p className="muted small">{tr("Con Ctrl + clic, todas las que falten se contestan igual (Sí, No o Ignorar).")}</p>
                 <div className="p-row center">
-                  <button className="btn primary" onClick={() => props.onAnswer(true)}>
+                  <button className="btn primary" onClick={(e) => props.onAnswer(true, e.ctrlKey || e.metaKey)}>
                     {tr("Sí")}
                   </button>
-                  <button className="btn" onClick={() => props.onAnswer(false)}>
+                  <button className="btn" onClick={(e) => props.onAnswer(false, e.ctrlKey || e.metaKey)}>
                     {tr("No")}
+                  </button>
+                  <button className="btn ghost" title={tr("Salta todo el bloque, sin entrar a ninguna rama.")} onClick={(e) => props.onAnswer("skip", e.ctrlKey || e.metaKey)}>
+                    {tr("Ignorar condición")}
                   </button>
                 </div>
               </div>
@@ -954,6 +1013,7 @@ function Stage(props: {
           )}
         </div>
         {panel === "vars" && <VarsPanel env={state.env} onSet={props.onSetVar} />}
+        {panel === "items" && ctx.data.inventory && <ItemsPanel inv={ctx.data.inventory} env={state.env} onSet={props.onSetVar} />}
         {panel === "log" && (
           <aside className="player-side log">
             {state.log.length === 0 && <p className="muted small">{tr("Todavía nada.")}</p>}
@@ -1088,6 +1148,46 @@ function Toasts({ items, onDismiss, onMute }: { items: Toast[]; onDismiss: (id: 
   );
 }
 
+/** Inventario de RPG Maker: cantidad de cada ítem, arma y armadura, y el oro. Cambiarlos cambia la variable que usa el guion. */
+function ItemsPanel({ inv, env, onSet }: { inv: Inventory; env: Env; onSet: (k: string, v: Py | undefined) => void }) {
+  const [tab, setTab] = useState<"items" | "weapons" | "armors">("items");
+  const [q, setQ] = useState("");
+  const [onlyHave, setOnlyHave] = useState(false);
+  const qty = (k: string) => (typeof env[k] === "number" ? (env[k] as number) : 0);
+  const rows = inv[tab].filter((r) => (!q || r.name.toLowerCase().includes(q.toLowerCase())) && (!onlyHave || qty(r.var) > 0));
+  const gold = inv.gold.var;
+  const set = (k: string, n: number) => onSet(k, Math.max(0, Math.round(n || 0)));
+  const label = { items: tr("Ítems"), weapons: tr("Armas"), armors: tr("Armaduras") };
+  return (
+    <aside className="player-side items-panel">
+      <label className="var-cell gold">
+        <code>💰 {inv.gold.currency ?? tr("Oro")}</code>
+        <input key={qty(gold)} type="number" min={0} defaultValue={qty(gold)} onBlur={(e) => set(gold, Number(e.target.value))} />
+      </label>
+      <div className="items-tabs">
+        {(["items", "weapons", "armors"] as const).map((t) => (
+          <button key={t} className={`btn ghost small ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
+            {label[t]} ({inv[t].filter((r) => qty(r.var) > 0).length}/{inv[t].length})
+          </button>
+        ))}
+      </div>
+      <input className="items-search" placeholder={tr("Buscar…")} value={q} onChange={(e) => setQ(e.target.value)} />
+      <label className="small muted">
+        <input type="checkbox" checked={onlyHave} onChange={(e) => setOnlyHave(e.target.checked)} /> {tr("Solo los que tengo")}
+      </label>
+      {rows.map((r) => (
+        <div key={r.var} className="item-row">
+          <span className="item-name" title={r.var}>{r.key ? "🔑 " : ""}{r.name}</span>
+          <button className="btn ghost small" onClick={() => set(r.var, qty(r.var) - 1)}>−</button>
+          <input key={qty(r.var)} type="number" min={0} defaultValue={qty(r.var)} onBlur={(e) => set(r.var, Number(e.target.value))} />
+          <button className="btn ghost small" onClick={() => set(r.var, qty(r.var) + 1)}>+</button>
+        </div>
+      ))}
+      {!rows.length && <p className="muted small">{tr("Nada que mostrar.")}</p>}
+    </aside>
+  );
+}
+
 function VarsPanel({ env, onSet }: { env: Env; onSet: (k: string, v: Py | undefined) => void }) {
   const { data } = useAnalysis();
   const names = useMemo(() => {
@@ -1121,7 +1221,8 @@ function VarsPanel({ env, onSet }: { env: Env; onSet: (k: string, v: Py | undefi
 /** "master" primero y después las otras capas (inventory, overlay…) en el orden en que aparecieron. */
 function orderLayers(shows: Shown[]): Shown[] {
   const names = ["master", ...new Set(shows.map(layerOf).filter((l) => l !== "master"))];
-  return names.flatMap((n) => shows.filter((x) => layerOf(x) === n));
+  // dentro de cada capa, `zorder` más alto va adelante (a igual zorder, el orden en que se mostraron)
+  return names.flatMap((n) => shows.filter((x) => layerOf(x) === n).sort((a, b) => (a[4] ?? 0) - (b[4] ?? 0)));
 }
 
 /** ¿Este bloque salta o llama a `target` (en cualquier nivel)? */

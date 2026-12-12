@@ -18,13 +18,18 @@ import Warnings from "./pages/Warnings";
 import Routes from "./pages/Routes";
 import Player from "./pages/Player";
 import World from "./pages/World";
+import RenpyWorld from "./pages/RenpyWorld";
 import GmWorld from "./pages/GmWorld";
 import GmCodePage from "./pages/GmCode";
+import CfWorld from "./pages/CfWorld";
 import { download, toHtml, toMarkdown } from "./export";
 import { APP_NAME, applyEngine, engineName } from "./engine";
 
-/** GameMaker: el código se traduce al modelo del visor (flujo entre rooms, guion, personajes, variables). Falta "Jugar". */
-const GM_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "personajes", "guion", "variables", "codigo", "assets", "avisos"]);
+/** GameMaker: el código se traduce al modelo del visor (flujo entre rooms, guion, personajes, variables). */
+const GM_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "jugar", "personajes", "guion", "variables", "codigo", "assets", "avisos"]);
+
+/** Clickteam Fusion (por ahora): los eventos se traducen al modelo del visor (flujo entre frames, textos, opciones, contadores). */
+const CF_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "guion", "variables", "assets", "avisos"]);
 
 const TABS: { id: string; name: string; icon: string }[] = [
   { id: "resumen", name: "Resumen", icon: "◧" },
@@ -104,7 +109,7 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   let page;
   switch (tab) {
     case "mundo":
-      page = data.gamemaker ? <GmWorld room={arg} /> : <World />;
+      page = data.clickteam ? <CfWorld frame={arg} /> : data.gamemaker ? <GmWorld room={arg} /> : data.game.engine === "renpy" ? <RenpyWorld /> : <World />;
       break;
     case "codigo":
       page = data.gamemaker ? <GmCodePage name={arg} /> : null;
@@ -154,7 +159,7 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
         </div>
         <nav>
           {TABS.filter((tb) =>
-            data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && (tb.id !== "mundo" || data.game.engine === "rpgmaker"),
+            data.game.engine === "clickteam" ? CF_TABS.has(tb.id) : data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && (tb.id !== "mundo" || data.game.engine === "rpgmaker" || data.game.engine === "renpy"),
           ).map((tb) => (
             <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>
               <span className="icon">{tb.icon}</span>

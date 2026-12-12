@@ -5,11 +5,13 @@ import { useAnalysis } from "../store";
 import { fmt } from "../util";
 import { MoreMarker, useProgressive } from "../progressive";
 import AssetCharacters from "./AssetCharacters";
+import { Lightbox } from "../lightbox";
 import { GmAssets } from "./GameMaker";
+import { CfAssets } from "./Clickteam";
 
 export default function Assets() {
   const { data } = useAnalysis();
-  return data.gamemaker ? <GmAssets /> : <StoryAssets />;
+  return data.clickteam ? <CfAssets /> : data.gamemaker ? <GmAssets /> : <StoryAssets />;
 }
 
 function StoryAssets() {
@@ -28,6 +30,7 @@ function StoryAssets() {
         gallery.push({ name, file: f });
       }
     }
+  const [big, setBig] = useState<{ src: string; title: string; filename: string } | null>(null);
   const [all, setAll] = useState(false);
   if (all)
     for (const f of a.files.image)
@@ -59,12 +62,13 @@ function StoryAssets() {
           <>
             <div className="gallery">
               {gallery.slice(0, pg.count).map((g) => (
-                <figure key={g.file} title={g.file}>
+                <figure key={g.file} title={g.file} className="clickable" onClick={() => setBig({ src: assetUrl(g.file)!, title: g.name, filename: g.file.split("/").pop()! })}>
                   <img loading="lazy" src={assetUrl(g.file)!} alt={g.name} />
                   <figcaption>{g.name}</figcaption>
                 </figure>
               ))}
             </div>
+            {big && <Lightbox src={big.src} title={big.title} filename={big.filename} onClose={() => setBig(null)} />}
             {pg.more && <MoreMarker sentinel={pg.sentinel} shown={pg.count} total={gallery.length} label={t("Mostrando {shown} de {total}… seguí bajando para ver más.")} />}
             {a.files.image.length > 0 && (
               <button className="link" onClick={() => setAll(!all)}>
