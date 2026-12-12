@@ -164,7 +164,26 @@ function FrameView({ index }: { index: number }) {
           const h = i.h ?? 24;
           const img = i.image ? loaded.get(i.image) : null;
           if (img) ctx.drawImage(img, i.x, i.y);
-          else if (i.text) {
+          else if (i.ext) {
+            const f = i.ext_font ?? [13, "Tahoma"];
+            if (i.ext === "button") {
+              ctx.fillStyle = "#e1e1e1";
+              ctx.fillRect(i.x, i.y, w, h);
+              ctx.strokeStyle = "#adadad";
+              ctx.strokeRect(i.x + 0.5, i.y + 0.5, w - 1, h - 1);
+              ctx.fillStyle = "#000";
+              ctx.font = `${f[0]}px "${f[1]}", Tahoma, sans-serif`;
+              ctx.textBaseline = "middle";
+              ctx.textAlign = "center";
+              ctx.fillText(i.caption ?? "", i.x + w / 2, i.y + h / 2, w - 6);
+              ctx.textAlign = "left";
+            } else {
+              ctx.fillStyle = "#fff";
+              ctx.fillRect(i.x, i.y, w, h);
+              ctx.strokeStyle = "#7a7a7a";
+              ctx.strokeRect(i.x + 0.5, i.y + 0.5, w - 1, h - 1);
+            }
+          } else if (i.text) {
             const col = i.color ?? [255, 255, 255];
             ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
             const f = i.font;

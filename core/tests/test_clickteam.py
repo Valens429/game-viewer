@@ -197,3 +197,15 @@ def test_events_groups_nested_or_flat():
             return sum(count(n["rows"]) if "group" in n else 1 for n in ns)
 
         assert count(v["rows"]) == v["total"]
+
+
+_PPESP = Path(r"C:\Users\valme\Downloads\Paper Please ESPAÑA - V1.0.1")
+
+
+@pytest.mark.skipif(not _PPESP.exists(), reason="PPESP no está en esta PC")
+def test_real_buttons_and_edit_boxes():
+    from rmview.loader import open_game
+    g = open_game(str(_PPESP)).cf
+    login = {i["name"]: i for i in g.frame_view(1)["instances"] if i["ext"]}
+    assert login["Login"]["caption"] == "Login" and (login["Login"]["w"], login["Login"]["h"]) == (64, 32)
+    assert login["Username Box"]["ext"] == "edit" and login["Username Box"]["w"] == 200

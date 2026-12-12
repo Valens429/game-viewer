@@ -195,6 +195,9 @@ class ObjectInfo:
     color: tuple[int, int, int] | None = None
     font: int | None = None  # fuente del primer párrafo (referencia al banco de fuentes)
     align: int = 0  # 0 izquierda, 1 centro, 2 derecha
+    ext: str | None = None  # extensiones comunes que se pueden dibujar: "button" o "edit"
+    caption: str | None = None  # el texto de un botón
+    ext_font: tuple[int, str] | None = None  # (alto, tipografía) de un botón o caja de texto
     data: bytes = field(default=b"", repr=False)
 
     @property
@@ -562,6 +565,8 @@ class CfGame:
                     if frames:
                         o.image = struct.unpack_from("<H", d, anim + do + 8)[0]
                         return
+        elif o.type >= 32 and len(d) >= 140:
+            self._look_extension(o)
         elif o.type == 3 and len(d) > 40:  # texto: ventana de texto con párrafos
             t = struct.unpack_from("<I", d, 36)[0]
             if not t:
@@ -584,6 +589,35 @@ class CfGame:
                     e = d.find(b"\0", p + 8)
                     paras.append(d[p + 8:e if e >= 0 else len(d)].decode("cp1252", "replace"))
             o.text = "\n".join(paras)
+
+    def _look_extension(self, o: ObjectInfo) -> None:
+        """Los botones y las cajas de texto de Fusion son extensiones, pero todas comparten la misma cabecera: el
+        identificador de 4 letras (al revés) está en el byte 46, los datos propios empiezan en el 116 y, 20 bytes
+        después, vienen el ancho y el alto (u16). En los botones el título está más adelante, y la tipografía
+        (alto negativo, tipo y nombre) en el 148 y el 172. El resto de extensiones tienen formatos propios y se
+        dejan como recuadro."""
+        d = o.data
+        sig = d[46:50][::-1]
+        kind = {b"Btn0": "button", b"Ez00": "edit"}.get(sig)
+        if not kind:
+            return
+        try:
+            w, h = struct.unpack_from("<HH", d, 136)
+            if not (0 < w < 4000 and 0 < h < 4000):
+                return
+            o.size = (w, h)
+            o.ext = kind
+            height = abs(struct.unpack_from("<i", d, 148)[0]) or 13
+            fo = 172 if kind == "button" else 168
+            face = d[fo:fo + 64].decode("utf-16le", "replace").split("\0", 1)[0] if self.unicode else ""
+            o.ext_font = (height, face or "Tahoma")
+            if kind == "button" and self.unicode and len(d) > 264:
+                e = 262
+                while e + 1 < len(d) and d[e:e + 2] != b"\0\0":
+                    e += 2
+                o.caption = d[262:e].decode("utf-16le", "replace")
+        except (struct.error, IndexError):
+            o.ext = None
 
     def hidden_at_start(self, index: int) -> set[int]:
         """Los objetos que el propio frame esconde al empezar: en un grupo cuya única condición es "inicio del frame",
@@ -626,6 +660,8 @@ class CfGame:
                 "hidden": ins.object in hidden,
                 "font": self.font_for(o.font) if o and o.text is not None else None,
                 "align": o.align if o else 0,
+                "ext": o.ext if o else None, "caption": o.caption if o else None,
+                "ext_font": list(o.ext_font) if o and o.ext_font else None,
                 "path": self.path_of(ins.object),
             })
         return {"index": f.index, "name": f.name, "width": f.width, "height": f.height,
