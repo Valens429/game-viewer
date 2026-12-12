@@ -94,9 +94,14 @@ function FrameView({ index }: { index: number }) {
           else if (i.text) {
             const col = i.color ?? [255, 255, 255];
             ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
-            ctx.font = "16px sans-serif";
+            const f = i.font;
+            const size = f?.size ?? 16;
+            ctx.font = `${f?.italic ? "italic " : ""}${f?.bold ? "bold " : ""}${size}px "${f?.face ?? "Tahoma"}", Tahoma, sans-serif`;
             ctx.textBaseline = "top";
-            i.text.split(/\r?\n/).slice(0, 12).forEach((ln, n) => ctx.fillText(ln, i.x, i.y + n * 19, w));
+            ctx.textAlign = i.align === 1 ? "center" : i.align === 2 ? "right" : "left";
+            const tx = i.align === 1 ? i.x + w / 2 : i.align === 2 ? i.x + w : i.x;
+            i.text.split(/\r?\n/).slice(0, 40).forEach((ln, n) => ctx.fillText(ln, tx, i.y + n * Math.round(size * 1.21), w));
+            ctx.textAlign = "left";
           } else if (boxes) {
             ctx.strokeStyle = "rgba(232,162,58,.9)";
             ctx.setLineDash([4, 3]);

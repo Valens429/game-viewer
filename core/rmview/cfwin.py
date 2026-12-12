@@ -193,6 +193,8 @@ class ObjectInfo:
     size: tuple[int, int] | None = None  # ancho y alto, si no los da la imagen
     text: str | None = None
     color: tuple[int, int, int] | None = None
+    font: int | None = None  # fuente del primer párrafo (referencia al banco de fuentes)
+    align: int = 0  # 0 izquierda, 1 centro, 2 derecha
     data: bytes = field(default=b"", repr=False)
 
     @property
@@ -254,6 +256,7 @@ class CfGame:
         self._read_info()
         self.frames = self._read_frames()
         self._read_images()
+        self._read_fonts()
         self._read_objects()
 
     # ---- chunks
@@ -367,6 +370,35 @@ class CfGame:
                     self.bank_counts[label] = struct.unpack_from("<I", self.buf, start)[0]
         if not self.name:
             self.name = self.target_file.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+
+    # ---- fuentes
+    def _read_fonts(self) -> None:
+        """El banco de fuentes (0x6667): por cada una, su altura en píxeles, el peso, cursiva y el nombre."""
+        self.fonts: dict[int, dict] = {}
+        d = self.chunk(C_FONTS)
+        if not d or len(d) < 4:
+            return
+        n, pos = struct.unpack_from("<I", d)[0], 4
+        for _ in range(n):
+            if pos + 12 > len(d):
+                break
+            handle, _dec, comp = struct.unpack_from("<III", d, pos)
+            try:
+                raw = _inflate(d[pos + 12:pos + 12 + comp])
+                height, _w, _e, _o, weight = struct.unpack_from("<iiiii", raw, 12)
+                face = raw[40:40 + 64].decode("utf-16le", "replace").split("\0")[0] if self.unicode \
+                    else raw[40:72].split(b"\0")[0].decode("cp1252", "replace")
+                self.fonts[handle] = {"size": abs(height) or 16, "bold": weight >= 600, "italic": bool(raw[32]),
+                                      "face": face}
+            except (struct.error, zlib.error, ValueError):
+                pass
+            pos += 12 + comp
+
+    def font_for(self, ref: int | None) -> dict | None:
+        """La fuente que usa un texto (en builds desde la 284 las referencias son de base 0, como las imágenes)."""
+        if ref is None:
+            return None
+        return self.fonts.get(ref + 1 if self.build >= 284 else ref) or self.fonts.get(ref)
 
     # ---- frames
     def _read_frames(self) -> list[Frame]:
@@ -504,6 +536,8 @@ class CfGame:
                 p = t + struct.unpack_from("<I", d, t + 16 + 4 * i)[0]
                 if i == 0:
                     o.color = (d[p + 4], d[p + 5], d[p + 6])
+                    o.font = struct.unpack_from("<H", d, p)[0]
+                    o.align = struct.unpack_from("<H", d, p + 2)[0] & 3
                 if self.unicode:
                     e = p + 8
                     while e + 1 < len(d) and d[e:e + 2] != b"\0\0":
@@ -553,6 +587,8 @@ class CfGame:
                 "image": f"images/{im.handle}.png" if im else None,
                 "text": o.text if o else None, "color": list(o.color) if o and o.color else None,
                 "hidden": ins.object in hidden,
+                "font": self.font_for(o.font) if o and o.text is not None else None,
+                "align": o.align if o else 0,
             })
         return {"index": f.index, "name": f.name, "width": f.width, "height": f.height,
                 "background": list(f.background), "layers": f.layers, "instances": items}

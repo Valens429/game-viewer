@@ -151,3 +151,12 @@ def test_real_hidden_at_start():
     assert g.hidden_at_start(2)  # "Carpeta": el frame esconde un objeto al empezar y lo muestra con un clic
     assert not g.hidden_at_start(0)
     assert all("hidden" in i for i in g.frame_view(2)["instances"])
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_real_text_fonts():
+    from rmview.loader import open_game
+    g = open_game(str(REAL2)).cf
+    assert g.fonts and all({"size", "bold", "italic", "face"} <= set(f) for f in g.fonts.values())
+    texts = [i for i in g.frame_view(0)["instances"] + g.frame_view(1)["instances"] if i["text"]]
+    assert texts and all(i["font"] is None or i["font"]["size"] > 0 for i in texts)
