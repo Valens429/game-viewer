@@ -14,6 +14,7 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from . import cfdata
 from .analyze import analyze_source
 from .gmwin import GmError
 from .loader import GameSource, ZipSource, _skip, _zip_game_prefix
@@ -199,6 +200,17 @@ def handle(method: str, path: str, query_json: str = "{}") -> tuple[int, str, ob
                 allowed.update(mv.files(view))
                 return 200, "application/json", json.dumps(view, ensure_ascii=False)
             gm = src.gm if src.engine == "gamemaker" else None
+            if what == "cfevents":
+                cf = src.cf if src.engine == "clickteam" else None
+                if cf is None:
+                    raise NotFound("No es un juego de Clickteam Fusion")
+                try:
+                    view = cfdata.frame_events(cf, int(query.get("index", "0")))
+                except (struct.error, IndexError, ValueError, KeyError) as exc:
+                    return 500, "application/json", json.dumps({"detail": f"No se pudieron leer los eventos: {exc}"})
+                if view is None:
+                    raise NotFound("Frame no encontrado")
+                return 200, "application/json", json.dumps(view, ensure_ascii=False)
             if what == "cfframe":
                 cf = src.cf if src.engine == "clickteam" else None
                 if cf is None:

@@ -255,3 +255,98 @@ def convert(cf: CfGame) -> dict:
     cv = Converter(cf)
     cv.run()
     return {"files": cv.files, "warnings": cv.warnings}
+
+
+# ------------------------------------------------------------------ vista "Eventos" (como el editor de eventos de Fusion)
+SYSTEM_COLUMNS = {-1: "Especial", -2: "Sonidos", -3: "Storyboard", -4: "Temporizador", -5: "Crear objetos",
+                  -6: "Ratón y teclado", -7: "Jugador 1", -8: "Jugador 2", -9: "Jugador 3", -10: "Jugador 4"}
+ACTION_NAMES = {
+    (-3, 0): "Ir al siguiente frame", (-3, 1): "Ir al frame anterior", (-3, 4): "Terminar la aplicación",
+    (-3, 14): "Reiniciar el frame",
+}
+OBJECT_ACTIONS = {26: "Ocultar", 27: "Mostrar"}
+COUNTER_ACTIONS = {80: "Poner el valor", 81: "Sumar", 82: "Restar"}
+
+
+class EventsView(Converter):
+    """Lo mismo que `Converter`, pero para dibujar la tabla de eventos de un frame."""
+
+    def frame_name(self, k: int) -> str:
+        return self.cf.frames[k].name if 0 <= k < len(self.cf.frames) else f"frame {k + 1}"
+
+    def column_key(self, it: ev.Item) -> str:
+        return f"s{it.type}" if it.type < 0 else f"o{it.obj}"
+
+    def action_label(self, a: ev.Item) -> str:
+        t, n = a.type, a.num
+        if (t, n) == (-3, 2):
+            for p in a.params:
+                if p.code == ev.P_FRAME and len(p.data) >= 2:
+                    k = struct.unpack_from("<H", p.data)[0]
+                    return f"Ir al frame «{self.frame_name(self.order[k] if k < len(self.order) else k)}»"
+            return "Ir a un frame"
+        if (t, n) in ACTION_NAMES:
+            return ACTION_NAMES[(t, n)]
+        lits = self.literals(a)
+        if t >= 2 and n in OBJECT_ACTIONS and not a.params:
+            return OBJECT_ACTIONS[n]
+        if t == 7 and n in COUNTER_ACTIONS:
+            ex = next((p for p in a.params if p.code == ev.P_EXPRESSION), None)
+            return f"{COUNTER_ACTIONS[n]} {self.expr_text(ex)}" if ex else COUNTER_ACTIONS[n]
+        if t == 3 and n == 88 and lits:
+            return "Cambiar el texto a «" + lits[0] + "»"
+        if t == -2 and n == 4 and a.params:
+            name = a.params[0].data[4:].decode("utf-16le", "ignore").split("\0")[0] if self.cf.unicode else ""
+            return f"Reproducir el sonido «{name}»" if name else "Reproducir un sonido"
+        if t == -1 and n == 2 and a.params:
+            raw = a.params[0].data[2:]
+            name = raw.decode("utf-16le", "ignore").split("\0")[0] if self.cf.unicode else ""
+            return f"Ejecutar el programa «{name}»" if name else "Ejecutar un programa"
+        if lits:
+            return f"acción {t}/{n}: «{lits[0]}»"
+        return f"acción {t}/{n}"
+
+    def build(self, index: int) -> dict:
+        cf = self.cf
+        groups = cf.frame_groups(index)
+        view = cf.frame_view(index) or {"instances": []}
+        cols: dict[str, dict] = {}
+
+        def add_sys(t: int) -> None:
+            cols.setdefault(f"s{t}", {"key": f"s{t}", "name": SYSTEM_COLUMNS.get(t, f"Sistema {t}"), "kind": "sys",
+                                       "image": None})
+
+        def add_obj(h: int) -> None:
+            if f"o{h}" in cols:
+                return
+            o = cf.objects.get(h)
+            im = cf._images.get(o.image) if o and o.image is not None else None
+            cols[f"o{h}"] = {"key": f"o{h}", "name": self.obj_name(h), "kind": "obj",
+                             "type": o.type_name if o else None, "image": f"images/{im.handle}.png" if im else None}
+
+        for g in groups:
+            for it in g.conditions + g.actions:
+                if it.type < 0:
+                    add_sys(it.type)
+        for i in view["instances"]:
+            add_obj(i["object"])
+        for g in groups:
+            for it in g.conditions + g.actions:
+                if it.type >= 0:
+                    add_obj(it.obj)
+        order = sorted((c for c in cols.values() if c["kind"] == "sys"), key=lambda c: -int(c["key"][1:]))
+        order += [c for c in cols.values() if c["kind"] == "obj"]
+        rows = []
+        for n, g in enumerate(groups):
+            rows.append({
+                "n": n + 1,
+                "conditions": [{"text": self.cond_text(c), "col": self.column_key(c)} for c in g.conditions],
+                "actions": [{"text": self.action_label(a), "col": self.column_key(a)} for a in g.actions],
+            })
+        return {"index": index, "name": cf.frames[index].name, "columns": order, "rows": rows}
+
+
+def frame_events(cf: CfGame, index: int) -> dict | None:
+    if not 0 <= index < len(cf.frames):
+        return None
+    return EventsView(cf).build(index)

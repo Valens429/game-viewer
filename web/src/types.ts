@@ -300,6 +300,14 @@ export type CfInstance = {
   hidden?: boolean; // el frame lo esconde al empezar (acción "hacerse invisible")
 };
 
+export type CfEventsColumn = { key: string; name: string; kind: "sys" | "obj"; type?: string | null; image: string | null };
+export type CfEventsRow = {
+  n: number;
+  conditions: { text: string; col: string }[];
+  actions: { text: string; col: string }[];
+};
+export type CfEvents = { index: number; name: string; columns: CfEventsColumn[]; rows: CfEventsRow[] };
+
 export type CfFrame = {
   index: number;
   name: string;

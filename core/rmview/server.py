@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import cfdata
 from .analyze import analyze_path
 from .loader import open_game
 from .rmmap import MapViews
@@ -198,6 +199,22 @@ def create_app() -> FastAPI:
             raise HTTPException(500, f"No se pudo leer la room {name}: {exc}")
         if view is None:
             raise HTTPException(404, "Room no encontrada")
+        return view
+
+    @app.get("/api/analyses/{aid}/cfevents")
+    def get_cf_events(aid: str, index: int):
+        """Clickteam Fusion: la tabla de eventos de un frame (condiciones a la izquierda, acciones por objeto)."""
+        _check_id(aid)
+        src, _ = assets.get(aid)
+        cf = src.cf if src.engine == "clickteam" else None
+        if cf is None:
+            raise HTTPException(404, "No es un juego de Clickteam Fusion")
+        try:
+            view = cfdata.frame_events(cf, index)
+        except (struct.error, IndexError, ValueError, KeyError) as exc:
+            raise HTTPException(500, f"No se pudieron leer los eventos del frame {index}: {exc}")
+        if view is None:
+            raise HTTPException(404, "Frame no encontrado")
         return view
 
     @app.get("/api/analyses/{aid}/cfframe")

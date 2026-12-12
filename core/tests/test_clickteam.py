@@ -160,3 +160,16 @@ def test_real_text_fonts():
     assert g.fonts and all({"size", "bold", "italic", "face"} <= set(f) for f in g.fonts.values())
     texts = [i for i in g.frame_view(0)["instances"] + g.frame_view(1)["instances"] if i["text"]]
     assert texts and all(i["font"] is None or i["font"]["size"] > 0 for i in texts)
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_real_events_table():
+    from rmview import cfdata
+    from rmview.loader import open_game
+    g = open_game(str(REAL2)).cf
+    v = cfdata.frame_events(g, 2)  # "Carpeta"
+    assert v["name"] == "Carpeta" and v["rows"] and v["columns"]
+    keys = {c["key"] for c in v["columns"]}
+    assert all(x["col"] in keys for r in v["rows"] for x in r["conditions"] + r["actions"])
+    assert any("inicio del frame" in x["text"] for r in v["rows"] for x in r["conditions"])
+    assert cfdata.frame_events(g, 999) is None

@@ -22,6 +22,7 @@ import RenpyWorld from "./pages/RenpyWorld";
 import GmWorld from "./pages/GmWorld";
 import GmCodePage from "./pages/GmCode";
 import CfWorld from "./pages/CfWorld";
+import CfEventsPage from "./pages/CfEvents";
 import { download, toHtml, toMarkdown } from "./export";
 import { APP_NAME, applyEngine, engineName } from "./engine";
 
@@ -29,11 +30,12 @@ import { APP_NAME, applyEngine, engineName } from "./engine";
 const GM_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "jugar", "personajes", "guion", "variables", "codigo", "assets", "avisos"]);
 
 /** Clickteam Fusion (por ahora): los eventos se traducen al modelo del visor (flujo entre frames, textos, opciones, contadores). */
-const CF_TABS = new Set(["resumen", "mundo", "mapa", "decisiones", "rutas", "guion", "variables", "assets", "avisos"]);
+const CF_TABS = new Set(["resumen", "mundo", "eventos", "mapa", "decisiones", "rutas", "guion", "variables", "assets", "avisos"]);
 
 const TABS: { id: string; name: string; icon: string }[] = [
   { id: "resumen", name: "Resumen", icon: "◧" },
   { id: "mundo", name: "Mundo", icon: "🗺" },
+  { id: "eventos", name: "Eventos", icon: "⚡" },
   { id: "mapa", name: "Mapa", icon: "⌘" },
   { id: "decisiones", name: "Decisiones", icon: "◆" },
   { id: "rutas", name: "Rutas", icon: "🏁" },
@@ -110,6 +112,9 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   switch (tab) {
     case "mundo":
       page = data.clickteam ? <CfWorld frame={arg} /> : data.gamemaker ? <GmWorld room={arg} /> : data.game.engine === "renpy" ? <RenpyWorld /> : <World />;
+      break;
+    case "eventos":
+      page = data.clickteam ? <CfEventsPage frame={arg} /> : null;
       break;
     case "codigo":
       page = data.gamemaker ? <GmCodePage name={arg} /> : null;
