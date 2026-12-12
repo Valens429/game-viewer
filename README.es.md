@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/cover.png" alt="Game Viewer: Ren'Py, RPG Maker y GameMaker en una sola app" width="100%">
+  <img src="docs/cover.png" alt="Game Viewer: Ren'Py, RPG Maker, GameMaker y Clickteam Fusion en una sola app" width="100%">
 </p>
 
 # Game Viewer
 
-**Un solo visor para tres motores: abrí un juego y mirá cómo está hecho.** Apuntalo a la carpeta de un juego (o a un `.zip`) y
-detecta el motor, cambia sus textos y su color — **rosa para Ren'Py, azul para RPG Maker, rojo para GameMaker** — y te muestra
+**Un solo visor para cuatro motores: abrí un juego y mirá cómo está hecho.** Apuntalo a la carpeta de un juego (o a un `.zip`) y
+detecta el motor, cambia sus textos y su color — **rosa para Ren'Py, azul para RPG Maker, rojo para GameMaker, ámbar para Clickteam Fusion** — y te muestra
 el flujo, cada decisión, los caminos a cada final, cada personaje y línea de diálogo, las variables y los assets.
 
 Todo corre en tu máquina: no se sube nada y **nunca se ejecuta código del juego** (los scripts de Ruby, los plugins y el código
@@ -18,6 +18,7 @@ GML se leen y se muestran, nunca se corren).
 | **Ren'Py** | rosa | scripts `.rpy`, compilados `.rpyc`, archivos `.rpa`, traducciones |
 | **RPG Maker** | azul | XP, VX, VX Ace (`.rxdata`/`.rvdata`/`.rvdata2`, archivos empaquetados), MV y MZ (JSON, imágenes y audio cifrados) |
 | **GameMaker** | rojo | juegos compilados (`data.win`, bytecode 15+, VM) y proyectos fuente (`.yyp` + `.gml`) |
+| **Clickteam Fusion** | ámbar | juegos de Fusion 2.5: el `.exe` (datos `PAME`/`PAMU` al final) o un `.ccn` / `.dat` suelto |
 
 ### Capturas
 
@@ -31,6 +32,8 @@ GML se leen y se muestran, nunca se corren).
 | **GameMaker · Mundo** | **GameMaker · Código reconstruido del bytecode** |
 | ![Ren'Py · Decisiones](docs/shots/renpy-decisiones.webp) | ![RPG Maker · Rutas](docs/shots/rpgmaker-rutas.webp) |
 | **Ren'Py · Decisiones** | **RPG Maker · Rutas** |
+| ![Clickteam Fusion · Resumen](docs/shots/clickteam-resumen.webp) | |
+| **Clickteam Fusion · Resumen** | |
 
 ## Qué te muestra
 
@@ -38,8 +41,9 @@ Las pestañas se adaptan al motor; la mayoría son comunes.
 
 | | |
 |---|---|
-| **Resumen** | Palabras, tiempo de lectura, decisiones, finales, personajes, mapas o rooms. En GameMaker, además, el sistema de diálogo detectado. |
-| **Mundo** | RPG Maker: cada mapa dibujado y enlazado por sus transferencias. GameMaker: cada room dibujada (tiles, fondos, instancias, vistas) con los eventos de cada instancia. |
+| **Resumen** | Palabras, tiempo de lectura, decisiones, finales, personajes, mapas o rooms. En GameMaker, además, el sistema de diálogo detectado; en Clickteam, los frames y la versión del runtime. |
+| **Mundo** | RPG Maker: cada mapa dibujado y enlazado por sus transferencias. GameMaker: cada room dibujada (tiles, fondos, instancias, vistas) con los eventos de cada instancia. Clickteam: cada frame dibujado con sus objetos (activos, fondos, textos, contadores). |
+| **Eventos** | Solo Clickteam: los grupos de eventos de cada frame (condiciones y acciones), plegables y anidados. |
 | **Mapa** | Grafo de flujo interactivo: labels, eventos, scripts, cambios de room, decisiones y finales. |
 | **Decisiones / Rutas** | Cada decisión con sus condiciones y efectos, y una simulación que halla el camino más corto a cada final. |
 | **Personajes / Guion** | Quién habla y cada línea; el guion como texto legible y con buscador. |
@@ -58,6 +62,10 @@ Las pestañas se adaptan al motor; la mayoría son comunes.
   traduce al mismo modelo: las rooms son mapas, los eventos de objeto y los scripts son labels, `room_goto` es un salto y el
   sistema de diálogo se detecta viendo qué función o arreglo recibe más textos. Los juegos compilados con YYC no traen código:
   solo se pueden ver sus assets y rooms.
+- **Clickteam Fusion:** lee el contenedor del juego (el `.exe` o un `.ccn`, con su cifrado RC4 y bancos zlib/LZ4), dibuja cada frame y
+  traduce sus eventos al mismo modelo: cada frame es una label, «ir al frame» / siguiente / anterior son saltos, «terminar la
+  aplicación» es un final, los contadores son variables, los textos son diálogo y los clics sobre varias zonas de una pantalla se
+  leen como un menú. Las condiciones y acciones que no sabe nombrar salen como «condición tipo/número», con un aviso.
 
 ## Instalar y usar
 
@@ -91,10 +99,10 @@ cd web; npm install; npm run build; cd ..
 | API (Python) | `.\.venv\Scripts\rmview serve --no-browser` |
 | Interfaz con recarga | `cd web; npm run dev` → `http://localhost:5173` (redirige `/api` al servidor) |
 | Tests | `cd core; ..\.venv\Scripts\python -m pytest` |
-| Juegos de ejemplo | `python samples\build_gm_demo.py` y `python samples\build_gm_project.py` (GameMaker), `build_rm_demo.py`, `build_xp_demo.py`, `build_vx_demo.py` (RPG Maker), `build_compiled_demo.py` (Ren'Py) |
+| Juegos de ejemplo | `python samples\build_gm_demo.py` y `python samples\build_gm_project.py` (GameMaker), `build_rm_demo.py`, `build_xp_demo.py`, `build_vx_demo.py` (RPG Maker), `build_compiled_demo.py` (Ren'Py), `build_cf_demo.py` (Clickteam Fusion) |
 
 La estructura de carpetas está explicada en [README.md](README.md#development). El plan y lo que falta de GameMaker están en
-[PLAN_GAMEMAKER.md](PLAN_GAMEMAKER.md).
+[PLAN_GAMEMAKER.md](PLAN_GAMEMAKER.md); los de Clickteam, en [PLAN_CLICKTEAM.md](PLAN_CLICKTEAM.md).
 
 ### Límites conocidos
 
@@ -102,8 +110,10 @@ La estructura de carpetas está explicada en [README.md](README.md#development).
 - RPG Maker: los scripts de Ruby y los plugins no se pueden seguir sin ejecutarlos; quedan listados en Avisos.
 - GameMaker: al compilar se pierden los nombres de los parámetros y las constantes (`argument0`, `vk_enter` sale como 13); las historias
   que se leen de archivos de localización aparte no se siguen; todavía no hay pestaña Jugar.
+- Clickteam Fusion: solo se probaron versiones de Fusion 2.5; todavía no se muestran sonidos, músicas ni fuentes, y las extensiones de
+  terceros y los juegos protegidos salen como «objeto desconocido» con un aviso. Los juegos no se pueden jugar en el visor (los eventos se leen como datos).
 
 ## Licencia
 
-[MIT](LICENSE). Sin relación con los creadores de Ren'Py, RPG Maker ni GameMaker. Los gráficos de los juegos de ejemplo los dibuja
+[MIT](LICENSE). Sin relación con los creadores de Ren'Py, RPG Maker, GameMaker ni Clickteam Fusion. Los gráficos de los juegos de ejemplo los dibuja
 `samples/pixelart.py` y tienen la misma licencia.
