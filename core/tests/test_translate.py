@@ -542,3 +542,26 @@ def test_web(tmp_path, monkeypatch):
     names = zipfile.ZipFile(io.BytesIO(call("GET", "analyses/abc/translation.zip"))).namelist()
     assert "data/Map001.json" in names and "originales/data/Map001.json" in names
     assert [t["id"] for t in json.loads(call("GET", "translators"))] == ["google_free", "google_cloud", "openai"]
+
+
+def test_parche_letra_mas_grande():
+    for name, engine in (("demo", "renpy"), ("rm_demo", "rpgmaker")):
+        src = open_game(SAMPLES / name)
+        cat = extract(src)
+        unit = next(u for u in cat.units.values() if u.kind != "nombre")
+        zf = zipfile.ZipFile(io.BytesIO(build_patch(src, cat, {unit.id: unit.source + " á"}, scale=1.5)))
+        if engine == "renpy":
+            script = zf.read("game/zz_gameviewer_translation.rpy").decode()
+            assert "config.ftfont_scale[gameviewer_font] = 1.5" in script and "DejaVuSans.ttf" in script
+        elif patch.resizable(src, engine):
+            old = json.loads(src.read_bytes("data/System.json").decode("utf-8-sig"))["advanced"]["fontSize"]
+            assert json.loads(zf.read("data/System.json"))["advanced"]["fontSize"] == round(old * 1.5)
+
+
+def test_vista_previa():
+    from rmview.translate import preview
+
+    for name, engine in (("demo", "renpy"), ("rm_demo", "rpgmaker")):
+        view, font = preview.view(open_game(SAMPLES / name), engine)
+        assert view["width"] > view["line"] > 0 and view["size"] > 0
+    assert preview.sample([("a", "{b}hola{/b}"), ("b", "\\C[2]chau y adiós")]) == "chau y adiós"

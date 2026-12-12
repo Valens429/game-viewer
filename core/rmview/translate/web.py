@@ -102,9 +102,15 @@ class WebTranslation:
         if rest[0] == "glossary":
             return answer(s.put_glossary(aid, data()["terms"], lang) if method == "PUT" else s.get_glossary(aid, lang))
         if rest[0] == "font":
+            if rest[1:] == ["file"]:
+                return "font/ttf", s.preview_font(aid, lang)
             if method == "POST":
                 return answer(s.upload_font(aid, body, filename, lang))
-            return answer(s.choose_font(aid, data()["id"], lang) if method == "PUT" else s.get_font(aid, lang))
+            if method != "PUT":
+                return answer(s.get_font(aid, lang))
+            if data().get("scale") is not None:
+                return answer(s.set_font_scale(aid, float(data()["scale"]), lang))
+            return answer(s.choose_font(aid, data()["id"], lang))
         if rest[0] == "import":
             return answer(s.import_csv(aid, body, lang))
         if rest[0] == "auto":

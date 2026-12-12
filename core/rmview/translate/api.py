@@ -33,7 +33,8 @@ class Glossary(BaseModel):
 
 
 class FontChoice(BaseModel):
-    id: str  # "" = la del juego, "dejavu" o "system:archivo.ttf"
+    id: str | None = None  # "" = la del juego, "dejavu" o "system:archivo.ttf"
+    scale: float | None = None  # cuánto agrandarla (1 = como está)
 
 
 class AutoRequest(BaseModel):
@@ -93,9 +94,15 @@ def register(app: FastAPI, data_dir: Callable[[], Path], check_id: Callable[[str
     def get_font(aid: str, lang: str = "es"):
         return service.get_font(aid, lang)
 
+    @app.get(base + "/font/file")
+    def font_file(aid: str, lang: str = "es"):
+        return Response(service.preview_font(aid, lang), media_type="font/ttf")
+
     @app.put(base + "/font")
     def choose_font(aid: str, body: FontChoice, lang: str = "es"):
-        return service.choose_font(aid, body.id, lang)
+        if body.scale is not None:
+            return service.set_font_scale(aid, body.scale, lang)
+        return service.choose_font(aid, body.id or "", lang)
 
     @app.post(base + "/font")
     def upload_font(aid: str, file: UploadFile = File(...), lang: str = "es"):

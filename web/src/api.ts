@@ -61,6 +61,7 @@ export const api = {
   },
   fonts: (id: string, lang: string) => req<FontData>(`/api/analyses/${id}/translation/font?lang=${lang}`),
   chooseFont: (id: string, lang: string, font: string) => req<FontData>(`/api/analyses/${id}/translation/font?lang=${lang}`, json("PUT", { id: font })),
+  fontScale: (id: string, lang: string, scale: number) => req<FontData>(`/api/analyses/${id}/translation/font?lang=${lang}`, json("PUT", { scale })),
   uploadFont: (id: string, lang: string, file: File) => {
     const fd = new FormData();
     fd.append("file", file);

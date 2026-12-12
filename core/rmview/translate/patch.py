@@ -45,6 +45,12 @@ _RENPY_FONT = '''
                     %s, gameviewer_bold, gameviewer_italic)
 '''
 
+_RENPY_SIZE = '''
+    # tamaño de letra elegido al crear el parche: cambiá el número y borrá el .rpyc
+    for gameviewer_font in %s:
+        config.ftfont_scale[gameviewer_font] = %s
+'''
+
 _README = {
     "renpy": """Traducción para Ren'Py
 
@@ -67,6 +73,32 @@ La carpeta «originales» trae los archivos sin traducir, por si querés volver 
 
 def game_fonts(src: GameSource) -> list[str]:
     return [f for f in src.files() if f.lower().endswith((".ttf", ".otf"))]
+
+
+def _mz_advanced(data: dict) -> dict | None:
+    advanced = data.get("advanced")
+    return advanced if isinstance(advanced, dict) and "fontSize" in advanced else None
+
+
+def resizable(src: GameSource, engine: str) -> bool:
+    """Si el parche puede agrandar la letra: Ren'Py y RPG Maker MZ (MV no guarda el tamaño en sus datos)."""
+    if engine == "renpy":
+        return True
+    try:
+        return _mz_advanced(json.loads(src.read_bytes("data/System.json").decode("utf-8-sig"))) is not None
+    except (OSError, KeyError, ValueError):
+        return False
+
+
+def _rm_size(src: GameSource, prefix: str, scale: float, out: dict[str, bytes]) -> None:
+    system = "data/System.json"
+    data = json.loads((out.get(prefix + system) or src.read_bytes(system)).decode("utf-8-sig"))
+    advanced = _mz_advanced(data)
+    if advanced is None:
+        return
+    advanced["fontSize"] = round(advanced["fontSize"] * scale)
+    out[prefix + system] = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    out[f"originales/{prefix}{system}"] = src.read_bytes(system)
 
 
 def _rm_font(src: GameSource, files: list[str], prefix: str, name: str, out: dict[str, bytes]) -> None:
@@ -106,7 +138,7 @@ def _prefix(src: GameSource) -> str:
 
 
 def build_patch(src: GameSource, cat: Catalog, table: dict[str, str],
-                font: tuple[str, bytes | None] | None = None) -> bytes:
+                font: tuple[str, bytes | None] | None = None, scale: float = 1.0) -> bytes:
     """`table`: id del texto → traducción (solo las que no tienen problemas).
     `font`: (nombre de archivo, contenido) de la letra elegida; sin contenido = una que el motor ya trae."""
     files = src.files()
@@ -118,10 +150,12 @@ def build_patch(src: GameSource, cat: Catalog, table: dict[str, str],
             f"        u{json.dumps(u.source, ensure_ascii=False)}: u{json.dumps(table[u.id], ensure_ascii=False)},"
             for u in cat.units.values() if u.id in table)
         script = _RENPY % entries
+        old = {"DejaVuSans.ttf", *game_fonts(src)}
+        old |= {f.rsplit("/", 1)[-1] for f in old}
+        if scale != 1:
+            script += _RENPY_SIZE % (json.dumps(sorted([font[0]] if font else old), ensure_ascii=False), round(scale, 2))
         if font:
             name, raw = font
-            old = {"DejaVuSans.ttf", *game_fonts(src)}
-            old |= {f.rsplit("/", 1)[-1] for f in old}
             script += _RENPY_FONT % (json.dumps(sorted(old - {name}), ensure_ascii=False), json.dumps(name))
             if raw:
                 out[prefix + name] = raw
@@ -141,6 +175,8 @@ def build_patch(src: GameSource, cat: Catalog, table: dict[str, str],
         if font and font[1]:
             _rm_font(src, files, prefix, font[0], out)
             out[f"{prefix}fonts/{font[0]}"] = font[1]
+        if scale != 1:
+            _rm_size(src, prefix, scale, out)
         readme = _README["rpgmaker"]
 
     if not out:

@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Callable, ContextManager
 
 from ..loader import GameSource
-from . import Catalog, Unsupported, extract, fonts, keys
+from . import Catalog, Unsupported, extract, fonts, keys, preview
 from .csvio import from_csv, to_csv
 from .jobs import Job
 from .llm import OpenAICompatible, check_url
-from .patch import build_patch, game_fonts
+from .patch import build_patch, game_fonts, resizable
 from .protect import problems
 from .providers import Provider, ProviderError
 from .store import Store
@@ -113,7 +113,7 @@ class Service:
     def patch(self, aid: str, lang: str) -> bytes:
         with self.lock:
             cat, store = self._catalog(aid, lang)
-            font = store.font()
+            font, scale = store.font(), store.font_scale()
             table = {uid: t for uid, t in store.load().items()
                      if uid in cat.units and not problems(cat.units[uid].source, t, cat.engine)}
         if not table:
@@ -129,7 +129,7 @@ class Service:
             chosen = (f"gameviewer_font.{'otf' if raw[:4] == b'OTTO' else 'ttf'}", raw)
         try:
             with self.open_source(aid) as src:
-                return build_patch(src, cat, table, chosen)
+                return build_patch(src, cat, table, chosen, scale)
         except (Unsupported, ValueError) as exc:
             raise ServiceError(400, str(exc))
 
@@ -152,10 +152,14 @@ class Service:
     def get_font(self, aid: str, lang: str) -> dict:
         with self.lock:
             cat, store = self._catalog(aid, lang)
-            wanted = fonts.SAMPLES.get(lang, "") + "".join(store.load().values())
-            selected = store.font()
+            saved = store.load()
+            wanted = fonts.SAMPLES.get(lang, "") + "".join(saved.values())
+            sample = preview.sample([(cat.units[u].source, t) for u, t in saved.items() if u in cat.units])
+            selected, scale = store.font(), store.font_scale()
         game = []
         with self.open_source(aid) as src:
+            can_resize = resizable(src, cat.engine)
+            view = preview.view(src, cat.engine)[0]
             for rel in game_fonts(src):
                 try:
                     chars = fonts.read(src.read_bytes(rel))[1]
@@ -171,8 +175,32 @@ class Service:
                     selected = None  # el archivo ya no está
             if selected:
                 selected = {"id": selected["id"], "name": selected["name"], "missing": gaps}
-        return {"selected": selected, "game": game, "builtin": cat.engine == "renpy",
+        return {"selected": selected, "scale": scale, "resizable": can_resize, "view": view, "sample": sample, "game": game, "builtin": cat.engine == "renpy",
                 "system": [{"id": f"system:{k}", "name": name} for k, (name, _) in fonts.system_fonts().items()]}
+
+    def preview_font(self, aid: str, lang: str) -> bytes:
+        """La letra con la que se va a ver el texto: la elegida o, si no, la del juego."""
+        with self.lock:
+            cat, store = self._catalog(aid, lang)
+            selected = store.font()
+        try:
+            if selected and selected.get("path"):
+                return Path(selected["path"]).read_bytes()
+            if not selected:
+                with self.open_source(aid) as src:
+                    rel = preview.view(src, cat.engine)[1]
+                    if rel:
+                        return src.read_bytes(rel)
+        except (OSError, KeyError):
+            pass
+        raise ServiceError(404, "No hay una letra para la vista previa")
+
+    def set_font_scale(self, aid: str, scale: float, lang: str) -> dict:
+        if not 0.8 <= scale <= 2:
+            raise ServiceError(400, "Ese tamaño de letra no es válido")
+        with self.lock:
+            self._catalog(aid, lang)[1].save_font_scale(scale)
+        return self.get_font(aid, lang)
 
     def choose_font(self, aid: str, font_id: str, lang: str) -> dict:
         with self.lock:

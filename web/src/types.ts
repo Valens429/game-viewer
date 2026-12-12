@@ -134,7 +134,11 @@ export type TranslationData = { engine: string; warnings: string[]; entries: Tra
 export type Translator = { id: string; name: string; needs_key: boolean; takes_key: boolean; key: string | null; llm: boolean; models: string[]; url: string | null };
 
 export type TranslationJob = { running: boolean; done: number; total: number; error: string | null; cancelled: boolean; waiting: number; skipped: number };
-export type FontData = { selected: { id: string; name: string; missing: string[] } | null; game: { file: string; missing: string[] }[]; builtin: boolean; system: { id: string; name: string }[] };
+export type FontData = {
+  scale: number;
+  resizable: boolean;
+  view: { width: number; height: number; size: number; line: number; box: number; leading: number };
+  sample: string; selected: { id: string; name: string; missing: string[] } | null; game: { file: string; missing: string[] }[]; builtin: boolean; system: { id: string; name: string }[] };
 
 export type VarLoc = {
   label: string;

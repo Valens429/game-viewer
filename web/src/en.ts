@@ -1,6 +1,12 @@
 /** Traducciones al inglés. La clave es el texto original en español. */
 export const EN: Record<string, string> = {
   // ---- traducción ----
+  "Vista aproximada.": "Approximate preview.",
+  "Así se van a ver los diálogos. ¿Se leen bien las tildes? ¡Áéíóú, ñ!": "This is how dialogue will look. Are the accents readable? ¡Áéíóú, ñ!",
+  "El texto más largo no entra en el cuadro: bajá el tamaño.": "The longest text doesn't fit in the box: lower the size.",
+  "Vista aproximada, con tu traducción más larga.": "Approximate preview, using your longest translation.",
+  "La letra del juego no se puede mostrar: se usa una parecida.": "The game's font can't be shown: a similar one is used.",
+  "En RPG Maker MV el tamaño de la letra no se puede cambiar desde el parche.": "In RPG Maker MV the patch can't change the font size.",
   "La clave queda solo en la memoria de esta pestaña y se envía únicamente a ese servicio.": "The key is only kept in this tab's memory and is sent only to that service.",
   "Desde la web, el modelo tiene que aceptar pedidos de esta página (en Ollama: la variable OLLAMA_ORIGINS con la dirección de este sitio).": "From the web, the model must accept requests from this page (in Ollama: the OLLAMA_ORIGINS variable with this site's address).",
   "DeepL y Claude solo están en la app de escritorio. Las traducciones quedan guardadas en este navegador.": "DeepL and Claude are only in the desktop app. Translations are saved in this browser.",

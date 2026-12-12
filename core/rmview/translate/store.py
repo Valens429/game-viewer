@@ -34,6 +34,13 @@ class Store:
     def save_font(self, font: dict | None) -> None:
         self._write(dict(self._read(), font=font))
 
+    def font_scale(self) -> float:
+        """Cuánto agrandar la letra en el parche (1 = como está)."""
+        return self._read().get("font_scale", 1.0)
+
+    def save_font_scale(self, scale: float) -> None:
+        self._write(dict(self._read(), font_scale=scale))
+
     def save(self, translations: dict[str, str]) -> None:
         self._write(dict(self._read(), translations=translations))
 
