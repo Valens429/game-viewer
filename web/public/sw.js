@@ -10,6 +10,16 @@ self.addEventListener("fetch", (event) => {
       let client = event.clientId ? await self.clients.get(event.clientId) : null;
       if (!client) client = (await self.clients.matchAll({ type: "window" }))[0];
       if (!client) return new Response(JSON.stringify({ detail: "No hay ninguna pestaña del visor abierta." }), { status: 503 });
+      // el cuerpo de los pedidos (la traducción guarda textos y sube CSV y letras)
+      let body = null;
+      let filename = "";
+      if (event.request.method !== "GET") {
+        if ((event.request.headers.get("content-type") || "").startsWith("multipart/")) {
+          const file = (await event.request.formData()).get("file");
+          filename = file.name;
+          body = await file.arrayBuffer();
+        } else body = await event.request.arrayBuffer();
+      }
       return new Promise((resolve) => {
         const ch = new MessageChannel();
         ch.port1.onmessage = (m) => {
@@ -17,7 +27,7 @@ self.addEventListener("fetch", (event) => {
           resolve(new Response(body, { status, headers: { "content-type": ctype, "cache-control": "private, max-age=3600" } }));
         };
         client.postMessage(
-          { type: "api", method: event.request.method, path: url.pathname, query: Object.fromEntries(url.searchParams) },
+          { type: "api", method: event.request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, filename },
           [ch.port2],
         );
       });

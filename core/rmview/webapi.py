@@ -10,6 +10,7 @@ import io
 import json
 import os
 import struct
+import sys
 import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -20,6 +21,8 @@ from .gmwin import GmError
 from .loader import GameSource, ZipSource, _skip, _zip_game_prefix
 from .rmmap import MapViews
 from .server_common import MEDIA_TYPES, meta_of
+from .translate.service import ServiceError
+from .translate.web import WebTranslation
 
 
 class JsFile(io.RawIOBase):
@@ -76,6 +79,8 @@ class JsFile(io.RawIOBase):
 class WebSource(GameSource):
     """Los archivos de una carpeta elegida en el navegador (`rels` = rutas relativas, `files` = los `File`)."""
 
+    in_folder = True
+
     def __init__(self, rels: list[str], files: list, reader, display_name: str | None = None):
         super().__init__()
         self._reader = reader
@@ -118,6 +123,9 @@ class WebZipSource(ZipSource):
 _games: dict[str, tuple[GameSource, set[str]]] = {}
 _irs: dict[str, dict] = {}
 _map_views: dict[str, MapViews] = {}
+_translation = WebTranslation(_games)
+if sys.platform == "emscripten":  # solo dentro del navegador
+    WebTranslation.use_browser_requests()
 
 
 def _reader():
@@ -158,11 +166,21 @@ class NotFound(Exception):
     pass
 
 
-def handle(method: str, path: str, query_json: str = "{}") -> tuple[int, str, object]:
+def translation_step(aid: str) -> float:
+    return _translation.step(aid)
+
+
+def handle(method: str, path: str, query_json: str = "{}", body=None,
+           filename: str = "") -> tuple[int, str, object]:
     """Responde una ruta de `/api/...`. Devuelve (estado, tipo de contenido, cuerpo en str o bytes)."""
     parts = [p for p in path.split("/") if p]
     query = json.loads(query_json or "{}")
     try:
+        if parts[:2] == ["api", "translators"] or (
+                parts[:2] == ["api", "analyses"] and len(parts) > 3 and parts[3].startswith("translation")):
+            raw = body.to_py().tobytes() if hasattr(body, "to_py") else bytes(body or b"")
+            ctype, out = _translation.handle(method, parts[1:], query, raw, filename or "")
+            return 200, ctype, out
         if parts[:2] == ["api", "analyses"]:
             if len(parts) == 2:
                 metas = [dict(meta_of(a, ir), preview=True) for a, ir in _irs.items()]
@@ -177,6 +195,7 @@ def handle(method: str, path: str, query_json: str = "{}") -> tuple[int, str, ob
                     src.close()
                     _irs.pop(aid, None)
                     _map_views.pop(aid, None)
+                    _translation.service.forget(aid)
                     return 200, "application/json", '{"ok":true}'
                 return 200, "application/json", json.dumps(_irs[aid], ensure_ascii=False)
             what = parts[3]
@@ -239,6 +258,8 @@ def handle(method: str, path: str, query_json: str = "{}") -> tuple[int, str, ob
                     raise NotFound("No encontrado")
                 return 200, "application/json", json.dumps(out, ensure_ascii=False)
         raise NotFound("Ruta no encontrada")
+    except ServiceError as exc:
+        return exc.status, "application/json", json.dumps({"detail": str(exc)}, ensure_ascii=False)
     except NotFound as exc:
         return 404, "application/json", json.dumps({"detail": str(exc)}, ensure_ascii=False)
     except Exception as exc:  # noqa: BLE001

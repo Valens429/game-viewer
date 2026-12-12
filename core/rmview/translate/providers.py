@@ -34,12 +34,16 @@ class RateLimited(ProviderError):
         self.retry_after = retry_after
 
 
+def _open(url: str, data: bytes, headers: dict[str, str], timeout: int) -> object:
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as r:
+        return json.load(r)
+
+
 def request(url: str, data: bytes, headers: dict[str, str], timeout: int = TIMEOUT) -> object:
     """POST que devuelve JSON. Los errores nunca incluyen la clave ni el cuerpo de la respuesta."""
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as r:
-                return json.load(r)
+            return _open(url, data, headers, timeout)
         except urllib.error.HTTPError as exc:
             if exc.code == 429:  # insistir enseguida empeora el bloqueo: la espera la maneja el trabajo
                 after = str(exc.headers.get("Retry-After") if exc.headers else "")

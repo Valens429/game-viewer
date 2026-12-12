@@ -18,6 +18,8 @@ function staticAssets(outDir: string): Plugin {
       const src = resolve(__dirname, "../core/rmview");
       const files: Record<string, string> = {};
       for (const f of readdirSync(src)) if (f.endsWith(".py") && f !== "server.py" && f !== "cli.py") files[f] = readFileSync(resolve(src, f), "utf8");
+      // la traducción, menos las rutas del servidor local (usan FastAPI)
+      for (const f of readdirSync(resolve(src, "translate"))) if (f.endsWith(".py") && f !== "api.py") files[`translate/${f}`] = readFileSync(resolve(src, "translate", f), "utf8");
       writeFileSync(resolve(outDir, "rmview-src.json"), JSON.stringify(files));
     },
   };

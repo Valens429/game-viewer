@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { STATIC_MODE } from "../browser/backend";
 import { locale, t, tServer } from "../i18n";
 import type { TranslationEntry, TranslationJob, Translator } from "../types";
 
@@ -155,7 +156,15 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
           )}
         </form>
       )}
-      {service?.takes_key && <p className="muted small">{t("La clave se guarda cifrada en esta PC y no sale en exportaciones.")}</p>}
+      {service?.takes_key && (
+        <p className="muted small">
+          {t(STATIC_MODE ? "La clave queda solo en la memoria de esta pestaña y se envía únicamente a ese servicio." : "La clave se guarda cifrada en esta PC y no sale en exportaciones.")}
+        </p>
+      )}
+      {STATIC_MODE && provider === "openai" && (
+        <p className="muted small">{t("Desde la web, el modelo tiene que aceptar pedidos de esta página (en Ollama: la variable OLLAMA_ORIGINS con la dirección de este sitio).")}</p>
+      )}
+      {STATIC_MODE && <p className="muted small">{t("DeepL y Claude solo están en la app de escritorio. Las traducciones quedan guardadas en este navegador.")}</p>}
 
       {running ? (
         <div className="toolbar">

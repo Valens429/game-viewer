@@ -93,15 +93,24 @@ def _rm_font(src: GameSource, files: list[str], prefix: str, name: str, out: dic
     out[f"originales/{prefix}{css}"] = old
 
 
+def _prefix(src: GameSource) -> str:
+    """Dónde está la carpeta del juego dentro de lo que la persona abrió (ahí se descomprime el parche)."""
+    if isinstance(src, DirSource):
+        inside = src.game_dir.relative_to(src.root).as_posix() if src.game_dir != src.root else ""
+        return f"{inside}/" if inside else ""
+    prefix = getattr(src, "prefix", None)
+    if prefix is None:
+        raise ValueError("El parche solo se puede armar desde la carpeta del juego")
+    # en el navegador las rutas empiezan con el nombre de la carpeta elegida, que no va dentro del parche
+    return prefix.partition("/")[2] if getattr(src, "in_folder", False) else prefix
+
+
 def build_patch(src: GameSource, cat: Catalog, table: dict[str, str],
                 font: tuple[str, bytes | None] | None = None) -> bytes:
     """`table`: id del texto → traducción (solo las que no tienen problemas).
     `font`: (nombre de archivo, contenido) de la letra elegida; sin contenido = una que el motor ya trae."""
-    if not isinstance(src, DirSource):
-        raise ValueError("El parche solo se puede armar desde la carpeta del juego")
     files = src.files()
-    prefix = src.game_dir.relative_to(src.root).as_posix() if src.game_dir != src.root else ""
-    prefix = f"{prefix}/" if prefix else ""
+    prefix = _prefix(src)
     out: dict[str, bytes] = {}
 
     if cat.engine == "renpy":

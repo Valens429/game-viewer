@@ -25,7 +25,6 @@ import GmCodePage from "./pages/GmCode";
 import CfWorld from "./pages/CfWorld";
 import CfEventsPage from "./pages/CfEvents";
 import Translate from "./pages/Translate";
-import { STATIC_MODE } from "./browser/backend";
 import { download, toHtml, toMarkdown } from "./export";
 import { APP_NAME, applyEngine, engineName } from "./engine";
 
@@ -101,8 +100,8 @@ function Loader({ aid, tab, arg }: { aid: string; tab: string; arg: string | nul
 function Layout({ tab, arg }: { tab: string; arg: string | null }) {
   const { data, aid } = useAnalysis();
   const errors = data.warnings.filter((w) => w.level !== "info").length;
-  // Traducir: solo Ren'Py y RPG Maker, y con el servidor local (lee los archivos del juego)
-  const canTranslate = !STATIC_MODE && !aid.startsWith("local-") && (data.game.engine === "renpy" || data.game.engine === "rpgmaker");
+  // Traducir: solo Ren'Py y RPG Maker, y con los archivos del juego abiertos (no desde un .json guardado)
+  const canTranslate = !aid.startsWith("local-") && (data.game.engine === "renpy" || data.game.engine === "rpgmaker");
   const translating = canTranslate && tab === "traducir";
   const lastTab = useRef("resumen"); // a dónde volver al pasar de Traducir a Revisar
   if (tab !== "traducir") lastTab.current = tab || "resumen";

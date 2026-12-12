@@ -22,6 +22,20 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+/** Baja un archivo de la API. (Un enlace con `download` no pasa por el service worker de la web.) */
+export async function download(url: string, name: string): Promise<void> {
+  const r = await fetch(url);
+  if (!r.ok) {
+    const body = await r.json().catch(() => null);
+    throw new Error(tServer(body?.detail ?? `${t("Error")} ${r.status}`));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export const api = {
   list: () => req<AnalysisMeta[]>("/api/analyses"),
   get: (id: string) => req<Analysis>(`/api/analyses/${id}`),

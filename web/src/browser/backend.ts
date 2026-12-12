@@ -26,16 +26,19 @@ export function startBackend(onStatus?: (s: string) => void): Promise<void> {
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
     if (!("serviceWorker" in navigator)) throw new Error("Este navegador no sirve: falta soporte de service workers.");
     onStatus?.("Preparando el visor…");
-    await navigator.serviceWorker.register(`${base}sw.js`);
+    // el número cambia cuando cambia sw.js: así nadie se queda con la versión anterior
+    const script = `${base}sw.js?v=2`;
+    await navigator.serviceWorker.register(script);
     await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
+    while (navigator.serviceWorker.controller?.scriptURL !== script) {
       await new Promise<void>((r) => navigator.serviceWorker.addEventListener("controllerchange", () => r(), { once: true }));
     }
     navigator.serviceWorker.addEventListener("message", async (ev) => {
       if (ev.data?.type !== "api") return;
       const port = ev.ports[0];
       try {
-        const r = await call({ type: "api", method: ev.data.method, path: ev.data.path, query: ev.data.query });
+        const { method, path, query, body, filename } = ev.data;
+        const r = await call({ type: "api", method, path, query, body, filename }, body ? [body] : []);
         port.postMessage(r, typeof r.body === "string" ? [] : [r.body]);
       } catch (e) {
         port.postMessage({ status: 500, ctype: "application/json", body: JSON.stringify({ detail: (e as Error).message }) });

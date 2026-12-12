@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
+import { api, download } from "../api";
 import { Empty } from "../components";
 import { t, tServer } from "../i18n";
 import { MoreMarker, useProgressive } from "../progressive";
@@ -66,6 +66,9 @@ export default function Translate() {
     );
   };
 
+  const fetchFile = (ext: string, name: string) =>
+    download(`/api/analyses/${aid}/translation.${ext}?lang=${lang}`, name).catch((e: Error) => setNotice(e.message));
+
   const importCsv = async (f: File) => {
     try {
       const r = await api.importTranslation(aid, f, lang);
@@ -122,13 +125,13 @@ export default function Translate() {
             </option>
           ))}
         </select>
-        <a className="btn ghost" href={`/api/analyses/${aid}/translation.csv?lang=${lang}`} download>
+        <button className="ghost" onClick={() => fetchFile("csv", `traduccion-${aid}.csv`)}>
           ⤓ {t("Exportar CSV")}
-        </a>
+        </button>
         {done > 0 ? (
-          <a className="btn" href={`/api/analyses/${aid}/translation.zip?lang=${lang}`} download>
+          <button onClick={() => fetchFile("zip", `traduccion-${lang}.zip`)}>
             ⤓ {t("Parche para jugar")}
-          </a>
+          </button>
         ) : (
           <button disabled title={t("Primero traducí algún texto")}>
             ⤓ {t("Parche para jugar")}

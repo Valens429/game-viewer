@@ -1,6 +1,9 @@
 /** Traducciones al inglés. La clave es el texto original en español. */
 export const EN: Record<string, string> = {
   // ---- traducción ----
+  "La clave queda solo en la memoria de esta pestaña y se envía únicamente a ese servicio.": "The key is only kept in this tab's memory and is sent only to that service.",
+  "Desde la web, el modelo tiene que aceptar pedidos de esta página (en Ollama: la variable OLLAMA_ORIGINS con la dirección de este sitio).": "From the web, the model must accept requests from this page (in Ollama: the OLLAMA_ORIGINS variable with this site's address).",
+  "DeepL y Claude solo están en la app de escritorio. Las traducciones quedan guardadas en este navegador.": "DeepL and Claude are only in the desktop app. Translations are saved in this browser.",
   "Letra del parche": "Patch font",
   "La letra {file} del juego no tiene: {chars}. Elegí otra para que no desaparezcan.": "The game font {file} lacks: {chars}. Pick another so they don't disappear.",
   "La del juego (sin cambios)": "The game's own (unchanged)",

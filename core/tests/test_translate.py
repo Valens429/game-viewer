@@ -9,13 +9,14 @@ import time
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs
 
 import pytest
 from fastapi.testclient import TestClient
 
 from rmview.loader import open_game
 from rmview.server import create_app
-from rmview.translate import Unit, Unsupported, extract, fonts, jobs, keys, llm, providers
+from rmview.translate import Unit, Unsupported, extract, fonts, jobs, keys, llm, patch, providers
 from rmview.translate.csvio import from_csv, to_csv
 from rmview.translate.extract_rpgmaker import _commands
 from rmview.translate.patch import build_patch
@@ -511,3 +512,33 @@ def test_parche_con_letra(tmp_path, monkeypatch):
     prefix = "www/" if root != game else ""
     assert 'src: url("gameviewer_font.ttf")' in z.read(prefix + "fonts/gamefont.css").decode()
     assert z.read(prefix + "fonts/gameviewer_font.ttf") == FONT.read_bytes()
+
+
+def test_web(tmp_path, monkeypatch):
+    """La traducción en el navegador: sin servidor ni hilos, y con las rutas de la carpeta elegida."""
+    from rmview.translate.web import WebTranslation
+
+    def fake(url, data, headers, timeout):
+        return [f"{t} á" for t in parse_qs(data.decode())["q"]]
+
+    monkeypatch.setattr(providers, "_open", fake)
+    src = open_game(SAMPLES / "rm_demo")
+    src.prefix, src.in_folder = "rm_demo/", True
+    monkeypatch.setattr(patch, "DirSource", type(None))  # como en el navegador: no hay carpeta en disco
+    web = WebTranslation({"abc": (src, set())}, str(tmp_path))
+
+    def call(method, path, body=None):
+        raw = body if isinstance(body, bytes) else json.dumps(body or {}).encode()
+        return web.handle(method, path.split("/"), {"lang": "es"}, raw)[1]
+
+    base = "analyses/abc/translation"
+    total = json.loads(call("GET", base))["entries"]
+    state = json.loads(call("POST", f"{base}/auto", {"provider": "google_free", "source": "en"}))
+    assert state["running"] and state["total"]
+    while web.step("abc") >= 0:
+        pass
+    assert json.loads(call("GET", f"{base}/auto"))["done"] == state["total"]
+    assert len(json.loads(call("GET", base))["entries"]) == len(total)
+    names = zipfile.ZipFile(io.BytesIO(call("GET", "analyses/abc/translation.zip"))).namelist()
+    assert "data/Map001.json" in names and "originales/data/Map001.json" in names
+    assert [t["id"] for t in json.loads(call("GET", "translators"))] == ["google_free", "google_cloud", "openai"]

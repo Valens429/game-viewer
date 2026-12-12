@@ -77,6 +77,10 @@ fixes names and terms. When building the patch you can **pick the font** (useful
 service you pick**; you see how many before sending. **Playable patch** downloads a
 `.zip` with the translation to extract over a copy of the game.
 
+It works in the web version too, with some differences: Google Translate, Google Cloud and OpenAI-compatible APIs only
+(a local model must accept requests from the site, in Ollama via `OLLAMA_ORIGINS`), API keys are kept just while the
+tab is open, and your translations are saved in that browser (export the CSV to keep a copy).
+
 ## Install and use
 
 **Easiest:** download `GameViewer.exe` from the Releases page and double-click it. Your browser opens the viewer; paste the path

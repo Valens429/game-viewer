@@ -76,6 +76,10 @@ se protegen y el juego original no se modifica. **Traducir en línea envía los 
 enviar se muestra cuántos son. **Parche para jugar** descarga un `.zip` con la traducción para descomprimir
 sobre una copia del juego (trae un `LEEME.txt` con los pasos).
 
+También está en la versión web, con algunas diferencias: solo Google Translate, Google Cloud y APIs compatibles con
+OpenAI (un modelo local tiene que aceptar pedidos del sitio, en Ollama con `OLLAMA_ORIGINS`), las claves duran
+mientras la pestaña esté abierta y las traducciones quedan guardadas en ese navegador (exportá el CSV para tener copia).
+
 ## Instalar y usar
 
 **Lo más fácil:** bajá `GameViewer.exe` de la página de Releases y hacele doble clic. Se abre el visor en el navegador; pegá la

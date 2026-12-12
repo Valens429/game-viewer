@@ -4,7 +4,7 @@
 type Msg =
   | { id: number; type: "init"; base: string }
   | { id: number; type: "analyze"; entries?: { rel: string; file: File }[]; zip?: File }
-  | { id: number; type: "api"; method: string; path: string; query: Record<string, string> };
+  | { id: number; type: "api"; method: string; path: string; query: Record<string, string>; body: ArrayBuffer | null; filename: string };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let webapi: any = null;
@@ -16,10 +16,29 @@ async function init(base: string) {
   const mod = await import(/* @vite-ignore */ `${base}pyodide/pyodide.mjs`);
   pyodide = await mod.loadPyodide({ indexURL: `${base}pyodide/` });
   const sources: Record<string, string> = await (await fetch(`${base}rmview-src.json`)).json();
-  pyodide.FS.mkdirTree("/app/rmview");
+  pyodide.FS.mkdirTree("/app/rmview/translate");
+  // traducciones y glosarios: se guardan en este navegador y sobreviven a cerrar la pestaña
+  pyodide.FS.mkdirTree("/data");
+  pyodide.FS.mount(pyodide.FS.filesystems.IDBFS, {}, "/data");
+  await sync(true);
   for (const [name, text] of Object.entries(sources)) pyodide.FS.writeFile(`/app/rmview/${name}`, text);
   pyodide.runPython('import sys; sys.path.insert(0, "/app")');
   webapi = pyodide.pyimport("rmview.webapi");
+}
+
+const sync = (load: boolean) => new Promise<void>((resolve) => pyodide.FS.syncfs(load, () => resolve()));
+
+// una traducción automática avanza de a un lote, para seguir atendiendo pedidos entre uno y otro
+const timers = new Map<string, number>();
+function translate(aid: string, delay: number) {
+  timers.set(
+    aid,
+    self.setTimeout(async () => {
+      const next: number = webapi.translation_step(aid);
+      await sync(false);
+      if (next >= 0) translate(aid, next);
+    }, delay * 1000),
+  );
 }
 
 self.onmessage = async (ev: MessageEvent<Msg>) => {
@@ -32,9 +51,17 @@ self.onmessage = async (ev: MessageEvent<Msg>) => {
       const out: string = m.zip ? webapi.analyze(undefined, m.zip) : webapi.analyze(m.entries);
       (self as unknown as Worker).postMessage({ id: m.id, ok: true, result: out });
     } else if (m.type === "api") {
-      const res = webapi.handle(m.method, m.path, JSON.stringify(m.query));
+      const res = webapi.handle(m.method, m.path, JSON.stringify(m.query), m.body ? new Uint8Array(m.body) : undefined, m.filename);
       const [status, ctype, body] = res.toJs() as [number, string, string | Uint8Array];
       res.destroy?.();
+      if (m.method !== "GET") {
+        const auto = /^\/api\/analyses\/([^/]+)\/translation\/auto$/.exec(m.path);
+        if (auto && status === 200) {
+          clearTimeout(timers.get(auto[1]));
+          if (m.method === "POST") translate(auto[1], 0);
+        }
+        await sync(false);
+      }
       if (typeof body === "string") {
         (self as unknown as Worker).postMessage({ id: m.id, ok: true, status, ctype, body });
       } else {

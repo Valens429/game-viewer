@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import textwrap
 import threading
-from typing import Callable
+from typing import Callable, Iterator
 
 from .providers import Provider, ProviderError, RateLimited, Refused
 
@@ -85,12 +85,17 @@ class Job:
                                         "unas horas o usá otro servicio")
                 self.pause = min(max(self.pause * 2, 1.0), 10.0) if self.pause else 0.0
                 self.waiting = max(wait, min(exc.retry_after, 600))
-                stop = self.cancelled.wait(self.waiting)
+                yield self.waiting
                 self.waiting = 0
-                if stop:
+                if self.cancelled.is_set():
                     return None
 
     def _run(self) -> None:
+        for delay in self.steps():
+            self.cancelled.wait(delay)
+
+    def steps(self) -> Iterator[float]:
+        """Traduce lote a lote; entre uno y otro devuelve cuántos segundos hay que esperar."""
         try:
             # nombres fijados en el glosario: no hace falta preguntarle a nadie
             fixed = {u.id: self.provider.glossary[u.source] for u in self.units if u.source in self.provider.glossary}
@@ -103,13 +108,14 @@ class Job:
             first, translated_any, failed = True, False, 0
             while pending:
                 batch = pending.pop(0)
-                if self.cancelled.wait(0 if first else self.pause):
+                yield 0 if first else self.pause
+                if self.cancelled.is_set():
                     break
                 first = False
                 items = [{"text": p, "kind": u.kind, "speaker": u.speaker} for u, parts, _ in batch for p in parts]
                 previous = self._previous(batch[0][0]) if self.provider.llm else []
                 try:
-                    translated = self._translate(items, previous)
+                    translated = yield from self._translate(items, previous)
                 except Refused as exc:
                     if len(batch) > 1:  # se parte para aislar los textos problemáticos
                         half = len(batch) // 2
