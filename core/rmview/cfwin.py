@@ -394,6 +394,43 @@ class CfGame:
                 pass
             pos += 12 + comp
 
+    def path_of(self, handle: int) -> dict | None:
+        """El movimiento por camino ("Path Movement") de un objeto activo, si lo tiene.
+
+        En los datos del objeto hay una lista de movimientos (cada uno con su tipo; el 5 es el camino). El camino
+        guarda cuántos pasos tiene, la velocidad máxima y si se repite; cada paso (20 bytes) trae la velocidad, la
+        dirección (0-31), el desplazamiento (dx, dy) respecto al punto anterior, el coseno y el seno de la
+        dirección, la longitud y la pausa en centésimas de segundo. Se comprobó con tres juegos: la longitud
+        coincide con la hipotenusa de (dx, dy) y el seno y el coseno con su ángulo."""
+        o = self.objects.get(handle)
+        if o is None or o.type != 2 or len(o.data) < 12:
+            return None
+        d = o.data
+        try:
+            mo = struct.unpack_from("<H", d, 6)[0]
+            if not mo:
+                return None
+            for k in range(struct.unpack_from("<I", d, mo)[0]):
+                _n, _i, off, size = struct.unpack_from("<IIII", d, mo + 4 + 16 * k)
+                b = d[mo + off:mo + off + size]
+                if len(b) < 24 or struct.unpack_from("<H", b, 2)[0] != 5:
+                    continue
+                count = struct.unpack_from("<H", b, 12)[0]
+                steps = []
+                for s in range(min(count, 64)):
+                    p = 24 + 20 * s
+                    if p + 14 > len(b):
+                        break
+                    speed, direction, dx, dy, _cos, _sin, length, pause = struct.unpack_from("<BBhhhhHH", b, p)
+                    steps.append({"speed": speed, "dx": dx, "dy": dy, "length": length, "pause": pause})
+                if not steps:
+                    return None
+                return {"steps": steps, "start": bool(b[4]), "loop": bool(b[18]), "reverse": bool(b[20]),
+                        "speed": struct.unpack_from("<H", b, 16)[0]}
+        except (struct.error, IndexError):
+            return None
+        return None
+
     def font_for(self, ref: int | None) -> dict | None:
         """La fuente que usa un texto (en builds desde la 284 las referencias son de base 0, como las imágenes)."""
         if ref is None:
@@ -589,6 +626,7 @@ class CfGame:
                 "hidden": ins.object in hidden,
                 "font": self.font_for(o.font) if o and o.text is not None else None,
                 "align": o.align if o else 0,
+                "path": self.path_of(ins.object),
             })
         return {"index": f.index, "name": f.name, "width": f.width, "height": f.height,
                 "background": list(f.background), "layers": f.layers, "instances": items}

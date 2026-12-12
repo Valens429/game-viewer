@@ -296,6 +296,7 @@ export type CfInstance = {
   text: string | null;
   color: number[] | null;
   font?: { size: number; bold: boolean; italic: boolean; face: string } | null;
+  path?: { steps: { speed: number; dx: number; dy: number; length: number; pause: number }[]; start: boolean; loop: boolean; reverse: boolean; speed: number } | null;
   align?: number; // 0 izquierda, 1 centro, 2 derecha
   hidden?: boolean; // el frame lo esconde al empezar (acción "hacerse invisible")
 };

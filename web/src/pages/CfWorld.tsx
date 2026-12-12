@@ -49,6 +49,29 @@ export default function CfWorld({ frame }: { frame: string | null }) {
   );
 }
 
+type PathData = NonNullable<CfInstance["path"]>;
+
+/** Dónde está un objeto (respecto a su sitio) `t` segundos después de empezar su camino. La velocidad de Fusion (0-100) se
+ *  aproxima a `velocidad × 6` px/s; la pausa viene en centésimas de segundo. */
+function pathOffset(p: PathData, t: number): [number, number] {
+  const segs = p.steps.map((s) => ({ s, move: s.length / Math.max(1, (s.speed || p.speed || 50) * 6), pause: s.pause / 100 }));
+  const total = segs.reduce((a, g) => a + g.move + g.pause, 0);
+  if (total <= 0) return [0, 0];
+  let tt = t;
+  let reversed = false;
+  if (p.loop) tt = tt % total;
+  else if (p.reverse) { const c = tt % (total * 2); reversed = c > total; tt = reversed ? total * 2 - c : c; }
+  else tt = Math.min(tt, total);
+  let x = 0, y = 0;
+  for (const g of segs) {
+    if (tt <= 0) break;
+    const f = Math.min(1, g.move > 0 ? tt / g.move : 1);
+    x += g.s.dx * f; y += g.s.dy * f;
+    tt -= g.move + g.pause;
+  }
+  return [x, y];
+}
+
 function FrameView({ index }: { index: number }) {
   const { aid, assetUrl } = useAnalysis();
   const [view, setView] = useState<CfFrame | null>(null);
@@ -59,6 +82,27 @@ function FrameView({ index }: { index: number }) {
   const [outside, setOutside] = useState(true);
   const [sel, setSel] = useState<CfInstance | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [clock, setClock] = useState(0); // segundos desde que se pulsó "Ejecutar"
+  const pathObjs = useMemo(() => (view?.instances ?? []).filter((i) => i.path && i.path.steps.length), [view]);
+  const offsets = useMemo(() => {
+    const m = new Map<number, [number, number]>();
+    if (!playing) return m;
+    for (const i of pathObjs) m.set(i.id, pathOffset(i.path!, clock));
+    return m;
+  }, [playing, clock, pathObjs]);
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const loop = (now: number) => {
+      setClock((now - t0) / 1000);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
+  const images = useRef(new Map<string, HTMLImageElement>());
 
   // el área que se dibuja: el marco del juego, o todo lo que hay colocado aunque quede fuera de él
   const bounds = useMemo(() => {
@@ -100,7 +144,9 @@ function FrameView({ index }: { index: number }) {
     (async () => {
       const shown = view.instances.filter((i) => !hidden.has(i.layer) && (showHidden || !i.hidden));
       const files = [...new Set(shown.map((i) => i.image).filter((f): f is string => !!f))];
-      const loaded = new Map(await Promise.all(files.map(async (f) => [f, await loadImage(assetUrl(f)!)] as const)));
+      const need = files.filter((f) => !images.current.has(f));
+      if (need.length) for (const [f, im] of await Promise.all(need.map(async (f) => [f, await loadImage(assetUrl(f)!)] as const))) if (im) images.current.set(f, im);
+      const loaded = images.current;
       if (cancelled) return;
       ctx.clearRect(x0, y0, cv.width, cv.height);
       if (outside) {
@@ -111,7 +157,9 @@ function FrameView({ index }: { index: number }) {
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(0, 0, view.width, view.height);
       for (const layer of [...new Set(shown.map((x) => x.layer))].sort((a, b) => a - b)) {
-        for (const i of shown.filter((x) => x.layer === layer)) {
+        for (const i0 of shown.filter((x) => x.layer === layer)) {
+          const o = offsets.get(i0.id);
+          const i = o ? { ...i0, x: i0.x + o[0], y: i0.y + o[1] } : i0;
           const w = i.w ?? 24;
           const h = i.h ?? 24;
           const img = i.image ? loaded.get(i.image) : null;
@@ -157,7 +205,7 @@ function FrameView({ index }: { index: number }) {
     return () => {
       cancelled = true;
     };
-  }, [view, hidden, boxes, showHidden, outside, bounds, sel, assetUrl]);
+  }, [view, hidden, boxes, showHidden, outside, bounds, sel, assetUrl, offsets]);
 
   const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!view) return;
@@ -202,6 +250,15 @@ function FrameView({ index }: { index: number }) {
         <label className="check" title={t("Muestra lo que está colocado fuera del marco del juego (logros, contadores, objetos escondidos)")}>
           <input type="checkbox" checked={outside} onChange={() => setOutside(!outside)} /> {t("Ver fuera del marco")}
         </label>
+        {pathObjs.length > 0 && (
+          <button
+            className="btn"
+            title={t("Mueve los objetos que tienen un Path Movement por su camino (la velocidad es aproximada)")}
+            onClick={() => { setClock(0); setPlaying(!playing); }}
+          >
+            {playing ? t("■ Detener movimiento") : t("▶ Generar Path Movement")} ({pathObjs.length})
+          </button>
+        )}
         <label className="check">
           <input type="checkbox" checked={boxes} onChange={() => setBoxes(!boxes)} /> {t("Marcar objetos sin imagen")}
         </label>

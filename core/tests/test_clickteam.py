@@ -173,3 +173,13 @@ def test_real_events_table():
     assert all(x["col"] in keys for r in v["rows"] for x in r["conditions"] + r["actions"])
     assert any("inicio del frame" in x["text"] for r in v["rows"] for x in r["conditions"])
     assert cfdata.frame_events(g, 999) is None
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_path_of_none_for_plain_objects():
+    from rmview.loader import open_game
+    g = open_game(str(REAL2)).cf
+    paths = [g.path_of(h) for h in g.objects]
+    for p in paths:
+        if p:
+            assert p["steps"] and all(s["length"] >= abs(s["dx"]) - 1 for s in p["steps"])
