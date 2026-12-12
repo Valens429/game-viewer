@@ -295,6 +295,7 @@ export type CfInstance = {
   image: string | null;
   text: string | null;
   color: number[] | null;
+  hidden?: boolean; // el frame lo esconde al empezar (acción "hacerse invisible")
 };
 
 export type CfFrame = {

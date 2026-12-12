@@ -514,12 +514,32 @@ class CfGame:
                     paras.append(d[p + 8:e if e >= 0 else len(d)].decode("cp1252", "replace"))
             o.text = "\n".join(paras)
 
+    def hidden_at_start(self, index: int) -> set[int]:
+        """Los objetos que el propio frame esconde al empezar: en un grupo cuya única condición es "inicio del frame",
+        la acción "hacerse invisible" (número 26 en activos, textos, contadores y extensiones). Los eventos son la
+        única fuente: el editor los muestra a todos en su posición, y son los que luego se mueven o se muestran."""
+        from . import cfevents  # noqa: F401 - el tipo de los grupos
+        hidden: set[int] = set()
+        try:
+            groups = self.frame_groups(index)
+        except (struct.error, IndexError, ValueError, zlib.error):
+            return hidden
+        for g in groups:
+            if len(g.conditions) == 1 and (g.conditions[0].type, g.conditions[0].num) == (-3, -1):
+                for a in g.actions:
+                    if a.type >= 2 and a.num == 26 and not a.params:
+                        hidden.add(a.obj)
+                    elif a.type >= 2 and a.num == 27 and not a.params:
+                        hidden.discard(a.obj)
+        return hidden
+
     def frame_view(self, index: int) -> dict | None:
         """Lo necesario para dibujar un frame: sus objetos colocados, con posición, tamaño e imagen."""
         if not 0 <= index < len(self.frames):
             return None
         f = self.frames[index]
         items = []
+        hidden = self.hidden_at_start(index)
         for n, ins in enumerate(f.placed):
             o = self.objects.get(ins.object)
             im = self._images.get(o.image) if o and o.image is not None else None
@@ -532,6 +552,7 @@ class CfGame:
                 "x": x, "y": y, "w": w, "h": h, "layer": ins.layer,
                 "image": f"images/{im.handle}.png" if im else None,
                 "text": o.text if o else None, "color": list(o.color) if o and o.color else None,
+                "hidden": ins.object in hidden,
             })
         return {"index": f.index, "name": f.name, "width": f.width, "height": f.height,
                 "background": list(f.background), "layers": f.layers, "instances": items}

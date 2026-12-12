@@ -142,3 +142,12 @@ def test_real_exe_in_subfolder_zip(tmp_path):
         zf.write(REAL2, "AbuelasOS/OS.exe")
     ir = analyze_path(str(z))
     assert ir["game"]["engine"] == "clickteam"
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_real_hidden_at_start():
+    from rmview.loader import open_game
+    g = open_game(str(REAL2)).cf
+    assert g.hidden_at_start(2)  # "Carpeta": el frame esconde un objeto al empezar y lo muestra con un clic
+    assert not g.hidden_at_start(0)
+    assert all("hidden" in i for i in g.frame_view(2)["instances"])

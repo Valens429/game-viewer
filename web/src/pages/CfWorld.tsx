@@ -55,6 +55,7 @@ function FrameView({ index }: { index: number }) {
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [boxes, setBoxes] = useState(true);
+  const [showHidden, setShowHidden] = useState(false);
   const [sel, setSel] = useState<CfInstance | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -76,7 +77,7 @@ function FrameView({ index }: { index: number }) {
     cv.height = Math.max(1, view.height);
     const ctx = cv.getContext("2d")!;
     (async () => {
-      const shown = view.instances.filter((i) => !hidden.has(i.layer));
+      const shown = view.instances.filter((i) => !hidden.has(i.layer) && (showHidden || !i.hidden));
       const files = [...new Set(shown.map((i) => i.image).filter((f): f is string => !!f))];
       const loaded = new Map(await Promise.all(files.map(async (f) => [f, await loadImage(assetUrl(f)!)] as const)));
       if (cancelled) return;
@@ -118,14 +119,14 @@ function FrameView({ index }: { index: number }) {
     return () => {
       cancelled = true;
     };
-  }, [view, hidden, boxes, sel, assetUrl]);
+  }, [view, hidden, boxes, showHidden, sel, assetUrl]);
 
   const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!view) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) * view.width) / r.width;
     const y = ((e.clientY - r.top) * view.height) / r.height;
-    const hit = [...view.instances].reverse().find((i) => !hidden.has(i.layer) && x >= i.x && x <= i.x + (i.w ?? 24) && y >= i.y && y <= i.y + (i.h ?? 24));
+    const hit = [...view.instances].reverse().find((i) => !hidden.has(i.layer) && (showHidden || !i.hidden) && x >= i.x && x <= i.x + (i.w ?? 24) && y >= i.y && y <= i.y + (i.h ?? 24));
     setSel(hit ?? null);
   };
 
@@ -154,6 +155,12 @@ function FrameView({ index }: { index: number }) {
             {l.name} <span className="muted">({counts.get(n) ?? 0})</span>
           </label>
         ))}
+        {view.instances.some((i) => i.hidden) && (
+          <label className="check" title={t("El frame los esconde al empezar y los eventos los muestran después")}>
+            <input type="checkbox" checked={showHidden} onChange={() => setShowHidden(!showHidden)} /> {t("Mostrar los que empiezan ocultos")}{" "}
+            <span className="muted">({view.instances.filter((i) => i.hidden).length})</span>
+          </label>
+        )}
         <label className="check">
           <input type="checkbox" checked={boxes} onChange={() => setBoxes(!boxes)} /> {t("Marcar objetos sin imagen")}
         </label>
@@ -167,6 +174,7 @@ function FrameView({ index }: { index: number }) {
             <>
               <h3>{sel.name ?? t("Objeto")}</h3>
               <p className="muted small">{sel.type} · {t("posición")} {sel.x}, {sel.y}{sel.w ? ` · ${sel.w}×${sel.h}` : ""}</p>
+              {sel.hidden && <p className="muted small">{t("Empieza oculto: el frame lo esconde al empezar.")}</p>}
               {sel.image && <p className="small"><code>{sel.image}</code></p>}
               {sel.text && <pre className="small" style={{ whiteSpace: "pre-wrap" }}>{sel.text}</pre>}
             </>
