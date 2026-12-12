@@ -453,9 +453,11 @@ def _zip_game_prefix(names: list[str]) -> str:
         return min(candidates, key=len)
     script_dirs = {n.rsplit("/", 1)[0] + "/" if "/" in n else "" for n in names
                    if n.endswith((".rpy", ".rpyc", ".rpa"))}
-    if not script_dirs:
-        return ""
-    return min(script_dirs, key=len)
+    if script_dirs:
+        return min(script_dirs, key=len)
+    # Clickteam Fusion: el .exe / .dat del juego (solo se sabe por la firma al abrirlo; aquí basta la carpeta)
+    cf_dirs = [n.rsplit("/", 1)[0] + "/" if "/" in n else "" for n in names if n.lower().endswith(cfwin.EXTENSIONS)]
+    return min(cf_dirs, key=len) if cf_dirs else ""
 
 
 def open_game(path: str | os.PathLike, display_name: str | None = None) -> GameSource:

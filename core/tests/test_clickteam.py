@@ -124,3 +124,21 @@ def test_real_events_translate():
     assert ("frame_4", "frame_5") in edges
     assert ir["stats"]["menus"] >= 3
     assert any(v["name"].startswith("contador_") for v in ir["variables"])
+
+
+def test_nested_exe_folder_prefix():
+    # al elegir una carpeta en el navegador, las rutas llevan el nombre de la carpeta delante
+    from rmview.loader import _zip_game_prefix
+    assert _zip_game_prefix(["Juego/OS.exe", "Juego/Assets/a.png"]) == "Juego/"
+    assert _zip_game_prefix(["OS.exe"]) == ""
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_real_exe_in_subfolder_zip(tmp_path):
+    import zipfile
+    from rmview.analyze import analyze_path
+    z = tmp_path / "juego.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.write(REAL2, "AbuelasOS/OS.exe")
+    ir = analyze_path(str(z))
+    assert ir["game"]["engine"] == "clickteam"
