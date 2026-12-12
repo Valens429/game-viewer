@@ -209,3 +209,11 @@ def test_real_buttons_and_edit_boxes():
     login = {i["name"]: i for i in g.frame_view(1)["instances"] if i["ext"]}
     assert login["Login"]["caption"] == "Login" and (login["Login"]["w"], login["Login"]["h"]) == (64, 32)
     assert login["Username Box"]["ext"] == "edit" and login["Username Box"]["w"] == 200
+
+
+@pytest.mark.skipif(not _PPESP.exists(), reason="PPESP no está en esta PC")
+def test_real_counter_digits():
+    from rmview.loader import open_game
+    g = open_game(str(_PPESP)).cf
+    ver = next(i for i in g.frame_view(2)["instances"] if i["name"] == "Ver")
+    assert ver["digits"] and ver["w"] > 0 and (ver["x"], ver["y"]) == (-28, 218)

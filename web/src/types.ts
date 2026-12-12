@@ -298,6 +298,7 @@ export type CfInstance = {
   font?: { size: number; bold: boolean; italic: boolean; face: string } | null;
   path?: { steps: { speed: number; dx: number; dy: number; length: number; pause: number }[]; start: boolean; loop: boolean; reverse: boolean; speed: number } | null;
   align?: number;
+  digits?: string[] | null;
   ext?: "button" | "edit" | null;
   caption?: string | null;
   ext_font?: [number, string] | null; // 0 izquierda, 1 centro, 2 derecha

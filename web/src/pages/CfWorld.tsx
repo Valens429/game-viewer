@@ -143,7 +143,7 @@ function FrameView({ index }: { index: number }) {
     ctx.setTransform(1, 0, 0, 1, -x0, -y0);
     (async () => {
       const shown = view.instances.filter((i) => !hidden.has(i.layer) && (showHidden || !i.hidden));
-      const files = [...new Set(shown.map((i) => i.image).filter((f): f is string => !!f))];
+      const files = [...new Set(shown.flatMap((i) => [i.image, ...(i.digits ?? [])]).filter((f): f is string => !!f))];
       const need = files.filter((f) => !images.current.has(f));
       if (need.length) for (const [f, im] of await Promise.all(need.map(async (f) => [f, await loadImage(assetUrl(f)!)] as const))) if (im) images.current.set(f, im);
       const loaded = images.current;
@@ -164,7 +164,13 @@ function FrameView({ index }: { index: number }) {
           const h = i.h ?? 24;
           const img = i.image ? loaded.get(i.image) : null;
           if (img) ctx.drawImage(img, i.x, i.y);
-          else if (i.ext) {
+          else if (i.digits) {
+            let dx = i.x;
+            for (const f of i.digits) {
+              const g = loaded.get(f);
+              if (g) { ctx.drawImage(g, dx, i.y); dx += g.width; }
+            }
+          } else if (i.ext) {
             const f = i.ext_font ?? [13, "Tahoma"];
             if (i.ext === "button") {
               ctx.fillStyle = "#e1e1e1";

@@ -195,6 +195,7 @@ class ObjectInfo:
     color: tuple[int, int, int] | None = None
     font: int | None = None  # fuente del primer párrafo (referencia al banco de fuentes)
     align: int = 0  # 0 izquierda, 1 centro, 2 derecha
+    counter: tuple[int, list[int]] | None = None  # (valor inicial, imágenes de 0-9, -, +, . y e)
     ext: str | None = None  # extensiones comunes que se pueden dibujar: "button" o "edit"
     caption: str | None = None  # el texto de un botón
     ext_font: tuple[int, str] | None = None  # (alto, tipografía) de un botón o caja de texto
@@ -565,6 +566,14 @@ class CfGame:
                     if frames:
                         o.image = struct.unpack_from("<H", d, anim + do + 8)[0]
                         return
+        elif o.type == 7 and len(d) >= 154:  # contador que se muestra con imágenes de dígitos
+            try:
+                kind, count = struct.unpack_from("<H", d, 144)[0], struct.unpack_from("<H", d, 150)[0]
+                if kind == 1 and 10 <= count <= 16 and 152 + 2 * count <= len(d):
+                    o.counter = (struct.unpack_from("<i", d, 118)[0],
+                                 [struct.unpack_from("<H", d, 152 + 2 * i)[0] for i in range(count)])
+            except struct.error:
+                o.counter = None
         elif o.type >= 32 and len(d) >= 140:
             self._look_extension(o)
         elif o.type == 3 and len(d) > 40:  # texto: ventana de texto con párrafos
@@ -650,6 +659,14 @@ class CfGame:
             im = self._images.get(o.image) if o and o.image is not None else None
             w, h = (im.width, im.height) if im else (o.size if o and o.size else (None, None))
             x, y = ins.x, ins.y
+            digits = None
+            if o and o.counter:  # el valor inicial, dígito a dígito, con las imágenes del propio contador
+                value, imgs = o.counter
+                glyphs = [self._images.get(imgs[("0123456789-+.e".index(ch))]) if "0123456789-+.e".index(ch) < len(imgs) else None
+                          for ch in str(value)]
+                if glyphs and all(glyphs):
+                    digits = [f"images/{g.handle}.png" for g in glyphs]
+                    w, h = sum(g.width for g in glyphs), max(g.height for g in glyphs)
             if im:  # los activos se colocan por su punto de enganche
                 x, y = x - im.hotspot[0], y - im.hotspot[1]
             items.append({
@@ -660,6 +677,7 @@ class CfGame:
                 "hidden": ins.object in hidden,
                 "font": self.font_for(o.font) if o and o.text is not None else None,
                 "align": o.align if o else 0,
+                "digits": digits,
                 "ext": o.ext if o else None, "caption": o.caption if o else None,
                 "ext_font": list(o.ext_font) if o and o.ext_font else None,
                 "path": self.path_of(ins.object),
