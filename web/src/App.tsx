@@ -169,7 +169,7 @@ function Layout({ tab, arg }: { tab: string; arg: string | null }) {
         </div>
         <nav>
           {TABS.filter((tb) =>
-            data.game.engine === "clickteam" ? CF_TABS.has(tb.id) : data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && (tb.id !== "mundo" || data.game.engine === "rpgmaker" || data.game.engine === "renpy"),
+            data.game.engine === "clickteam" ? CF_TABS.has(tb.id) : data.game.engine === "gamemaker" ? GM_TABS.has(tb.id) : tb.id !== "codigo" && tb.id !== "eventos" && (tb.id !== "mundo" || data.game.engine === "rpgmaker" || data.game.engine === "renpy"),
           ).map((tb) => (
             <a key={tb.id} href={href(aid, tb.id)} className={tab === tb.id || (!tab && tb.id === "resumen") ? "active" : ""}>
               <span className="icon">{tb.icon}</span>
