@@ -140,6 +140,10 @@ def _short(text: str, n: int = 60) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+NO_GAME_MESSAGE = ("No se encontró ningún juego relacionado o similar: busqué Ren'Py, RPG Maker, GameMaker y Clickteam Fusion "
+                   "y no hay nada de eso en esta carpeta o archivo.")
+
+
 class Analyzer:
     def __init__(self, src: GameSource):
         self.src = src
@@ -269,7 +273,8 @@ class Analyzer:
             self.warn(f"{len(self.compiled)} scripts se leyeron desde archivos compilados (.rpyc). "
                       "Los números de línea son los del código original.", "info")
         if not self.files and not self.compiled_failed and not self.archives:
-            self.warn("No se encontraron scripts de Ren'Py en esta carpeta.", "error")
+            # no es de ningún motor conocido: se avisa en vez de mostrar un análisis vacío de Ren'Py
+            raise ValueError(NO_GAME_MESSAGE)
         elif not self.files:
             self.warn("No se pudo leer ningún script del juego.", "error")
 

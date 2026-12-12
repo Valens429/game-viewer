@@ -24,6 +24,7 @@ addServerPatterns([
   [/^(\d+) scripts se leyeron desde archivos compilados \(\.rpyc\)\. Los números de línea son los del código original\.$/s,
     "$1 scripts were read from compiled files (.rpyc). Line numbers are those of the original code."],
   [/^No se encontraron scripts de Ren'Py en esta carpeta\.$/, "No Ren'Py scripts were found in this folder."],
+  [/^No se encontró ningún juego relacionado o similar: .*$/s, "No related or similar game was found: I looked for Ren'Py, RPG Maker, GameMaker and Clickteam Fusion and there is nothing of that in this folder or file."],
   [/^No se pudo leer ningún script del juego\.$/, "Could not read any script from the game."],
   [/^Label '(.*)' definida dos veces \(antes en (.*)\)$/s, "Label '$1' defined twice (previously in $2)"],
   [/^Salto a una label que no existe: '(.*)'$/s, "Jump to a label that doesn't exist: '$1'"],

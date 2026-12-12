@@ -217,3 +217,10 @@ def test_real_counter_digits():
     g = open_game(str(_PPESP)).cf
     ver = next(i for i in g.frame_view(2)["instances"] if i["name"] == "Ver")
     assert ver["digits"] and ver["w"] > 0 and (ver["x"], ver["y"]) == (-28, 218)
+
+
+def test_empty_folder_says_no_game_found(tmp_path):
+    from rmview.analyze import analyze_path
+    (tmp_path / "notas.txt").write_text("nada", encoding="utf-8")
+    with pytest.raises(ValueError, match="ningún juego"):
+        analyze_path(str(tmp_path))
