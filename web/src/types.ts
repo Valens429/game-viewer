@@ -307,7 +307,10 @@ export type CfEventsRow = {
   conditions: { text: string; col: string }[];
   actions: { text: string; col: string }[];
 };
-export type CfEvents = { index: number; name: string; columns: CfEventsColumn[]; rows: CfEventsRow[] };
+/** Un grupo de eventos de Fusion (con título, se puede plegar); contiene filas y otros grupos. */
+export type CfEventsGroup = { group: string; rows: CfEventsNode[] };
+export type CfEventsNode = CfEventsRow | CfEventsGroup;
+export type CfEvents = { index: number; name: string; columns: CfEventsColumn[]; rows: CfEventsNode[]; total: number };
 
 export type CfFrame = {
   index: number;

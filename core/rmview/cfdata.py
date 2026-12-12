@@ -324,26 +324,50 @@ class EventsView(Converter):
             cols[f"o{h}"] = {"key": f"o{h}", "name": self.obj_name(h), "kind": "obj",
                              "type": o.type_name if o else None, "image": f"images/{im.handle}.png" if im else None}
 
-        for g in groups:
+        def marker(g) -> int:
+            """-10: abre un grupo (con su título), -11: lo cierra, 0: un evento normal."""
+            first = g.conditions[0] if g.conditions else None
+            return first.num if first and first.type == -1 and first.num in (-10, -11) else 0
+
+        real = [g for g in groups if not marker(g)]
+        for g in real:
             for it in g.conditions + g.actions:
                 if it.type < 0:
                     add_sys(it.type)
         for i in view["instances"]:
             add_obj(i["object"])
-        for g in groups:
+        for g in real:
             for it in g.conditions + g.actions:
                 if it.type >= 0:
                     add_obj(it.obj)
         order = sorted((c for c in cols.values() if c["kind"] == "sys"), key=lambda c: -int(c["key"][1:]))
         order += [c for c in cols.values() if c["kind"] == "obj"]
-        rows = []
-        for n, g in enumerate(groups):
-            rows.append({
-                "n": n + 1,
-                "conditions": [{"text": self.cond_text(c), "col": self.column_key(c)} for c in g.conditions],
-                "actions": [{"text": self.action_label(a), "col": self.column_key(a)} for a in g.actions],
-            })
-        return {"index": index, "name": cf.frames[index].name, "columns": order, "rows": rows}
+        # los grupos de Fusion (con título, plegables) se anidan: cada uno trae sus filas y sus subgrupos
+        root: list[dict] = []
+        stack: list[list[dict]] = [root]
+        n = 0
+        for g in groups:
+            m = marker(g)
+            if m == -10:
+                title = ""
+                for p in g.conditions[0].params:
+                    if p.code == 38 and len(p.data) > 4:
+                        raw = p.data[4:]
+                        title = (raw.decode("utf-16le", "replace") if cf.unicode else raw.decode("cp1252", "replace")).split("\0", 1)[0]
+                node = {"group": title or "(grupo)", "rows": []}
+                stack[-1].append(node)
+                stack.append(node["rows"])
+            elif m == -11:
+                if len(stack) > 1:
+                    stack.pop()
+            else:
+                n += 1
+                stack[-1].append({
+                    "n": n,
+                    "conditions": [{"text": self.cond_text(c), "col": self.column_key(c)} for c in g.conditions],
+                    "actions": [{"text": self.action_label(a), "col": self.column_key(a)} for a in g.actions],
+                })
+        return {"index": index, "name": cf.frames[index].name, "columns": order, "rows": root, "total": n}
 
 
 def frame_events(cf: CfGame, index: int) -> dict | None:

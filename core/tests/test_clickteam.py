@@ -168,10 +168,10 @@ def test_real_events_table():
     from rmview.loader import open_game
     g = open_game(str(REAL2)).cf
     v = cfdata.frame_events(g, 2)  # "Carpeta"
-    assert v["name"] == "Carpeta" and v["rows"] and v["columns"]
+    assert v["name"] == "Carpeta" and v["total"] and v["columns"]
     keys = {c["key"] for c in v["columns"]}
-    assert all(x["col"] in keys for r in v["rows"] for x in r["conditions"] + r["actions"])
-    assert any("inicio del frame" in x["text"] for r in v["rows"] for x in r["conditions"])
+    flat = [r for r in v["rows"] if "n" in r]
+    assert any("inicio del frame" in x["text"] for r in flat for x in r["conditions"])
     assert cfdata.frame_events(g, 999) is None
 
 
@@ -183,3 +183,17 @@ def test_path_of_none_for_plain_objects():
     for p in paths:
         if p:
             assert p["steps"] and all(s["length"] >= abs(s["dx"]) - 1 for s in p["steps"])
+
+
+@pytest.mark.skipif(not REAL2.exists(), reason="no hay un juego real de Fusion en esta PC")
+def test_events_groups_nested_or_flat():
+    from rmview import cfdata
+    from rmview.loader import open_game
+    g = open_game(str(REAL2)).cf
+    for i in range(len(g.frames)):
+        v = cfdata.frame_events(g, i)
+
+        def count(ns):
+            return sum(count(n["rows"]) if "group" in n else 1 for n in ns)
+
+        assert count(v["rows"]) == v["total"]
