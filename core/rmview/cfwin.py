@@ -381,10 +381,10 @@ class CfGame:
             inst = self.chunk(C_FRAME_INSTANCES, subs)
             count = struct.unpack_from("<I", inst)[0] if inst and len(inst) >= 4 else 0
             placed = []
-            for i in range(count):  # 20 bytes: objeto u16, id u16, x i32, y i32, padre u16 u16, capa u16, ?
+            for i in range(count):  # 20 bytes: instancia u16, objeto u16, x i32, y i32, padre u16 u16, capa u16, ?
                 if 4 + 20 * (i + 1) > len(inst):
                     break
-                obj, iid, x, y, _pt, _ph, layer, _ = struct.unpack_from("<HHiiHHHH", inst, 4 + 20 * i)
+                iid, obj, x, y, _pt, _ph, layer, _ = struct.unpack_from("<HHiiHHHH", inst, 4 + 20 * i)
                 placed.append(Instance(obj, iid, x, y, layer))
             idx = len(frames)
             frames.append(Frame(idx, self._text(C_FRAME_NAME, subs) or f"Frame {idx + 1}", width, height,
