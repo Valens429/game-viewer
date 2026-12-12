@@ -95,3 +95,15 @@ def test_debug_functions_are_not_dialog():
     import re
     pat = r"(^|_)(debug|log|trace|error|warn|print|assert|crash)(_|$)"
     assert not re.search(pat, "scr_dialogo") and re.search(pat, "debug_message")
+
+
+def test_map_choices_carry_room_position(ir):
+    """Las opciones del menú de una room traen dónde están (para dibujarlas sobre el mapa)."""
+    menus = [mn for mn in ir["menus"] if mn.get("kind") == "map"]
+    assert menus
+    refs = [c["ref"] for mn in menus for c in mn["choices"] if c.get("ref")]
+    assert refs and len(refs) == sum(len(mn["choices"]) for mn in menus)
+    for r in refs:
+        assert r["room"] and r["object"] and r["trigger"] in {"collision", "input", "timer", "auto", "other"}
+        assert all({"id", "x", "y"} <= set(i) for i in r["instances"])
+    assert any(r["instances"] for r in refs)

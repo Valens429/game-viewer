@@ -40,6 +40,9 @@ class MenuChoice:
     condition: str | None = None
     args: str | None = None
     block: list[Stmt] = field(default_factory=list)
+    # opciones de un menú "map": dónde está lo que se activa (room/mapa, objeto, instancias con su posición, tipo de
+    # disparador). Lo usa la interfaz para dibujar la opción sobre el mapa en vez de una lista de botones.
+    ref: dict | None = None
 
 
 @dataclass

@@ -70,6 +70,21 @@ EVENT_NAMES = {
 }
 
 
+def event_trigger(event: str) -> str:
+    """Cómo se dispara un evento: "collision" (contacto), "input" (tecla/ratón), "timer" (alarma), "auto" (Step/Draw:
+    corre solo, el jugador no lo elige) u "other"."""
+    kind = event.partition("_")[0]
+    if kind == "Collision":
+        return "collision"
+    if kind in ("Keyboard", "KeyPress", "KeyRelease", "Mouse"):
+        return "input"
+    if kind == "Alarm":
+        return "timer"
+    if kind in ("Step", "Draw"):
+        return "auto"
+    return "other"
+
+
 def event_title(event: str) -> str:
     """`Collision_obj_jugador` → "Colisión con obj_jugador", `Alarm_0` → "Alarma 0"…"""
     if event in EVENT_NAMES:
@@ -825,13 +840,19 @@ class Converter:
             loop = m.Label(file=hub_file, line=0, name=loop_name, title=f"{room.get('caption') or rm_name}: eventos",
                            kind="loop")
             menu = m.Menu(file=hub_file, line=0, kind="map")
+            insts_of: dict[str, list[dict]] = defaultdict(list)
+            for inst in room.get("instances") or []:
+                if inst.get("object"):
+                    insts_of[inst["object"]].append({"id": inst.get("id"), "x": inst.get("x"), "y": inst.get("y")})
             for obj in objs:
                 for ev, code in sorted(self.events.get(obj, {}).items(), key=lambda kv: _event_order(kv[0])):
                     if ev.startswith(("Create", "CleanUp")) or ev in ("Other_2", "Other_4") or _is_user_event(ev):
                         continue  # ya corrieron al entrar, o se llaman con event_user
                     if not self.meaningful.get(code):
                         continue
-                    menu.choices.append(m.MenuChoice(line=0, text=f"{obj}: {event_title(ev)}",
+                    ref = {"room": rm_name, "object": obj, "event": ev, "trigger": event_trigger(ev),
+                           "instances": insts_of.get(obj, [])}
+                    menu.choices.append(m.MenuChoice(line=0, text=f"{obj}: {event_title(ev)}", ref=ref,
                                                      block=[m.Call(file=hub_file, line=0, target=code),
                                                             m.Jump(file=hub_file, line=0, target=loop_name)]))
             if menu.choices:

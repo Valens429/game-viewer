@@ -788,7 +788,8 @@ class Analyzer:
         for idx, ch in enumerate(st.choices):
             cid = f"{mid}#{idx}"
             info["choices"].append({"id": cid, "index": idx, "text": ch.text, "condition": ch.condition,
-                                    "line": ch.line, "effects": [], "targets": []})
+                                    "line": ch.line, "effects": [], "targets": [],
+                                    **({"ref": ch.ref} if ch.ref else {})})
             if not is_map:  # las opciones de "explorar el mapa" no son texto del juego
                 words = word_count(ch.text)
                 self.total_words += words
@@ -798,9 +799,10 @@ class Analyzer:
             self._reads(ch.condition, label, st.file, ch.line, "opción")
             self._last_speaker = None
             body = self.body(ch.block, label, cid)
-            choices_out.append({"id": cid, "text": ch.text, "cond": ch.condition, "line": ch.line, "body": body})
+            choices_out.append({"id": cid, "text": ch.text, "cond": ch.condition, "line": ch.line, "body": body,
+                                **({"ref": ch.ref} if ch.ref else {})})
         return {"t": "menu", "id": mid, "line": st.line, "name": st.name, "captions": captions,
-                "choices": choices_out}
+                **({"kind": st.kind} if is_map else {}), "choices": choices_out}
 
     def _zorder(self, z: str | None) -> int | None:
         """`zorder -1` o `zorder z_sprite` (un define con un número) → número; None si no se puede."""

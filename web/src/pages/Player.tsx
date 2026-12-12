@@ -1,6 +1,8 @@
 import { t as tr } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { evalBool, evaluate, execPython, parseDefault, repr, type Env, type Py } from "../pyeval";
+import MapStage, { type MapMemory } from "../MapStage";
+import { useGmScene, useRmScene, type Opt } from "../mapScenes";
 import { RMMapView } from "../rmmap";
 import { BUILTIN_AT, Placed } from "../sprites";
 import { useAnalysis } from "../store";
@@ -13,6 +15,8 @@ import { stripTags } from "../util";
  * lo que no puede calcular (condiciones raras, pantallas, saltos dinámicos) te lo pregunta.
  */
 
+const NO_CHOICES: never[] = [];
+
 type Frame = { nodes: BodyNode[]; i: number; label: string; kind: "label" | "block"; call: boolean };
 /** Una imagen en pantalla: [tag, imagen, posición, capa]. La capa "master" es la de siempre. */
 type Shown = [string, string, string?, string?, number?];
@@ -21,7 +25,7 @@ const layerOf = (x: Shown) => x[3] ?? "master";
 
 type Pending =
   | { t: "say"; who: string | null; color: string | null; text: string; label: string; line: number; face?: string }
-  | { t: "menu"; caption: string | null; capWho?: string | null; capColor?: string | null; capFace?: string; choices: { c: BodyChoice; ok: boolean | null }[]; label: string; line: number }
+  | { t: "menu"; caption: string | null; capWho?: string | null; capColor?: string | null; capFace?: string; choices: { c: BodyChoice; ok: boolean | null }[]; label: string; line: number; map?: boolean }
   | { t: "ask"; cond: string; label: string; line: number; node: BodyNode; branch: number }
   | { t: "jump"; expr: string; guess: string | null; label: string; line: number; call: boolean }
   | { t: "screen"; screen: string; label: string; line: number }
@@ -197,7 +201,7 @@ class Machine {
         });
         const capCh = capNode && capNode.t === "say" && capNode.who && capNode.who !== "narrator" ? this.charName(capNode.who) : null;
         s.pending = {
-          t: "menu", caption, choices, label, line: node.line,
+          t: "menu", caption, choices, label, line: node.line, map: node.kind === "map",
           capWho: capCh?.name ?? null, capColor: capCh?.color ?? null, capFace: capNode && capNode.t === "say" ? capNode.face : undefined,
         };
         return true;
@@ -840,6 +844,20 @@ function Stage(props: {
   const mm = curLabel ? /^map(\d+)(?:_ev(\d+))?/.exec(curLabel) : null;
   if (mm) lastMap.current = { map: Number(mm[1]), ev: mm[2] ? Number(mm[2]) : null };
   const rmPlace = isRM ? lastMap.current : null;
+  // el menú de una room o de un mapa se elige tocándolo (si las opciones traen dónde están)
+  const gmSprites = useMemo(() => new Map((ctx.data.gamemaker?.sprites ?? []).map((x) => [x.name, x])), [ctx.data]);
+  const gmMemory = useRef<MapMemory>(new Map()); // dónde quedó la cámara en cada escena
+  const mapChoices: Opt[] = p.t === "menu" && p.map && p.choices.length > 0 && p.choices.every((x) => x.c.ref) ? p.choices : NO_CHOICES;
+  const ref = mapChoices[0]?.c.ref;
+  const [asList, setAsList] = useState(() => localStorage.getItem("mapAsList") === "1");
+  const showAsList = (v: boolean) => {
+    localStorage.setItem("mapAsList", v ? "1" : "0");
+    setAsList(v);
+  };
+  const gm = useGmScene(ctx.aid, ctx.data.game.engine === "gamemaker" ? ref?.room ?? null : null, gmSprites, ctx.assetUrl);
+  const rm = useRmScene(ctx.aid, ctx.data.game.engine === "rpgmaker" ? ref?.mapId ?? null : null, state.env, ctx.assetUrl);
+  const stage = gm.scene ?? rm.scene;
+  const onMap = !!ref && !gm.error && !rm.error && (ctx.data.game.engine === "gamemaker" || ref.mapId !== undefined);
   const musicFile = state.music ? ctx.audioFile(state.music) : null;
   const musicUrl = musicFile ? ctx.assetUrl(musicFile) : null;
 
@@ -941,7 +959,11 @@ function Stage(props: {
             </div>
           )}
 
-          {p.t === "menu" && (
+          {p.t === "menu" && onMap && !asList && (stage
+            ? <MapStage key={stage.key} scene={stage} choices={p.choices} box={box} memory={gmMemory.current} onChoose={props.onChoose} onList={() => showAsList(true)} />
+            : <div className="center-msg"><div className="spinner" /></div>)}
+
+          {p.t === "menu" && (!onMap || asList) && (
             <div className="overlay" onClick={(e) => e.stopPropagation()}>
               {p.caption && (
                 <div className={`textbox static ${p.capFace ? "has-face" : ""}`}>
@@ -951,6 +973,9 @@ function Stage(props: {
                 </div>
               )}
               <div className="choices">
+                {onMap && (
+                  <button className="link small" onClick={() => showAsList(false)}>🗺 {tr("Elegir en el mapa")}</button>
+                )}
                 {p.choices
                   .filter((x) => x.ok !== false || showHidden)
                   .map(({ c, ok }) => (

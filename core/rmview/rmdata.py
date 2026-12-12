@@ -895,7 +895,12 @@ class Converter:
                                                   block=[self.stmt(m.Jump, hub_ctx, target=label)]))
                 else:
                     text = title if trigger in (0,) else f"{title} ({TRIGGERS.get(trigger, '')})"
-                    menu.choices.append(m.MenuChoice(line=self.ln(rel), text=text, condition=cond,
+                    how = TRIGGERS.get(trigger, "").split(" (")[0].capitalize() or "Acción"
+                    ref = {"room": hub_name, "mapId": map_id, "object": ev_name, "event": f"page{pi + 1}",
+                           "trigger": {0: "action", 1: "collision", 2: "collision", 4: "auto"}.get(trigger, "other"),
+                           "label": f"{how} (página {pi + 1})" if multi else how,
+                           "instances": [{"id": eid, "x": ev.get("x", 0), "y": ev.get("y", 0)}]}
+                    menu.choices.append(m.MenuChoice(line=self.ln(rel), text=text, condition=cond, ref=ref,
                                                      block=[self.stmt(m.Jump, hub_ctx, target=label)]))
         if auto.entries:
             hub.block.append(auto)

@@ -10,7 +10,7 @@ export type Flags = {
 
 export type BodyNode =
   | { t: "say"; line: number; who: string; text: string; attrs?: string[] | null; face?: string }
-  | { t: "menu"; line: number; id: string; name: string | null; captions: BodyNode[]; choices: BodyChoice[] }
+  | { t: "menu"; line: number; id: string; name: string | null; kind?: "choice" | "map"; captions: BodyNode[]; choices: BodyChoice[] }
   | { t: "if"; line: number; branches: { cond: string | null; line: number; body: BodyNode[] }[] }
   | { t: "while"; line: number; cond: string; body: BodyNode[] }
   | { t: "jump" | "call"; line: number; target: string; text: string; dynamic: boolean }
@@ -23,7 +23,7 @@ export type BodyNode =
   | { t: "with"; line: number; expr: string }
   | { t: "other"; line: number; text: string };
 
-export type BodyChoice = { id: string; text: string; cond: string | null; line: number; body: BodyNode[] };
+export type BodyChoice = { id: string; text: string; cond: string | null; line: number; body: BodyNode[]; ref?: MapChoiceRef };
 
 export type Label = {
   name: string;
@@ -57,6 +57,17 @@ export type Character = {
   labels: { label: string; count: number }[];
 };
 
+export type MapChoiceRef = {
+  room: string;
+  object: string;
+  event: string;
+  trigger: "action" | "collision" | "input" | "timer" | "auto" | "other";
+  /** RPG Maker: número de mapa y nombre corto del disparador. */
+  mapId?: number;
+  label?: string;
+  instances: { id: number | null; x: number | null; y: number | null }[];
+};
+
 export type Target = { target: string; type: string; conds: string[] };
 
 export type Menu = {
@@ -77,6 +88,8 @@ export type Menu = {
     line: number;
     effects: string[];
     targets: Target[];
+    /** Menú "map": dónde está lo que activa la opción (para dibujarla sobre el mapa). */
+    ref?: MapChoiceRef;
     leads_to: string[] | null;
     offered: boolean | null;
     menu_reached: boolean | null;

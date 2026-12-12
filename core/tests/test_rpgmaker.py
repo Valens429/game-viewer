@@ -202,3 +202,14 @@ def test_mz_custom_tile_size(tmp_path):
     sysf.write_text(json.dumps(data), encoding="utf-8")
     v = MapViews(open_game(game)).view(1)
     assert v["tile"] == 32 and v["shiftY"] == 6
+
+
+def test_map_choices_carry_event_position():
+    """Las opciones del menú de un mapa traen dónde está el evento (para dibujarlas sobre el mapa)."""
+    ir = analyze_path(str(DEMO))
+    refs = [c["ref"] for mn in ir["menus"] if mn.get("kind") == "map" for c in mn["choices"]]
+    assert refs
+    for r in refs:
+        assert r["mapId"] >= 1 and r["object"] and r["label"]
+        assert r["trigger"] in {"action", "collision", "auto", "other"}
+        assert len(r["instances"]) == 1 and {"id", "x", "y"} <= set(r["instances"][0])
