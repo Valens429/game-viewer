@@ -56,8 +56,27 @@ function FrameView({ index }: { index: number }) {
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [boxes, setBoxes] = useState(true);
   const [showHidden, setShowHidden] = useState(false);
+  const [outside, setOutside] = useState(true);
   const [sel, setSel] = useState<CfInstance | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+
+  // el área que se dibuja: el marco del juego, o todo lo que hay colocado aunque quede fuera de él
+  const bounds = useMemo(() => {
+    if (!view) return { x0: 0, y0: 0, w: 1, h: 1 };
+    let x0 = 0, y0 = 0, x1 = view.width, y1 = view.height;
+    if (outside) {
+      const CAP = 1200;
+      for (const i of view.instances) {
+        if (hidden.has(i.layer) || (!showHidden && i.hidden)) continue;
+        x0 = Math.min(x0, i.x); y0 = Math.min(y0, i.y);
+        x1 = Math.max(x1, i.x + (i.w ?? 24)); y1 = Math.max(y1, i.y + (i.h ?? 24));
+      }
+      x0 = Math.max(x0, -CAP); y0 = Math.max(y0, -CAP);
+      x1 = Math.min(x1, view.width + CAP); y1 = Math.min(y1, view.height + CAP);
+      if (x0 < 0 || y0 < 0 || x1 > view.width || y1 > view.height) { x0 -= 16; y0 -= 16; x1 += 16; y1 += 16; }
+    }
+    return { x0: Math.floor(x0), y0: Math.floor(y0), w: Math.ceil(x1 - x0), h: Math.ceil(y1 - y0) };
+  }, [view, outside, hidden, showHidden]);
 
   useEffect(() => {
     fetch(`/api/analyses/${aid}/cfframe?index=${index}`)
@@ -73,18 +92,24 @@ function FrameView({ index }: { index: number }) {
     if (!view || !canvas.current) return;
     let cancelled = false;
     const cv = canvas.current;
-    cv.width = Math.max(1, view.width);
-    cv.height = Math.max(1, view.height);
+    const { x0, y0, w: cw, h: ch } = bounds;
+    cv.width = Math.max(1, cw);
+    cv.height = Math.max(1, ch);
     const ctx = cv.getContext("2d")!;
+    ctx.setTransform(1, 0, 0, 1, -x0, -y0);
     (async () => {
       const shown = view.instances.filter((i) => !hidden.has(i.layer) && (showHidden || !i.hidden));
       const files = [...new Set(shown.map((i) => i.image).filter((f): f is string => !!f))];
       const loaded = new Map(await Promise.all(files.map(async (f) => [f, await loadImage(assetUrl(f)!)] as const)));
       if (cancelled) return;
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.clearRect(x0, y0, cv.width, cv.height);
+      if (outside) {
+        ctx.fillStyle = "#2a2f3a";
+        ctx.fillRect(x0, y0, cv.width, cv.height);
+      }
       const [r, g, b] = view.background;
       ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillRect(0, 0, view.width, view.height);
       for (const layer of [...new Set(shown.map((x) => x.layer))].sort((a, b) => a - b)) {
         for (const i of shown.filter((x) => x.layer === layer)) {
           const w = i.w ?? 24;
@@ -120,17 +145,25 @@ function FrameView({ index }: { index: number }) {
           }
         }
       }
+      if (outside) {  // el marco del juego: lo de fuera no se ve al jugar
+        ctx.strokeStyle = "rgba(232,162,58,.9)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 5]);
+        ctx.strokeRect(0, 0, view.width, view.height);
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [view, hidden, boxes, showHidden, sel, assetUrl]);
+  }, [view, hidden, boxes, showHidden, outside, bounds, sel, assetUrl]);
 
   const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!view) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) * view.width) / r.width;
-    const y = ((e.clientY - r.top) * view.height) / r.height;
+    const x = ((e.clientX - r.left) * bounds.w) / r.width + bounds.x0;
+    const y = ((e.clientY - r.top) * bounds.h) / r.height + bounds.y0;
     const hit = [...view.instances].reverse().find((i) => !hidden.has(i.layer) && (showHidden || !i.hidden) && x >= i.x && x <= i.x + (i.w ?? 24) && y >= i.y && y <= i.y + (i.h ?? 24));
     setSel(hit ?? null);
   };
@@ -166,6 +199,9 @@ function FrameView({ index }: { index: number }) {
             <span className="muted">({view.instances.filter((i) => i.hidden).length})</span>
           </label>
         )}
+        <label className="check" title={t("Muestra lo que está colocado fuera del marco del juego (logros, contadores, objetos escondidos)")}>
+          <input type="checkbox" checked={outside} onChange={() => setOutside(!outside)} /> {t("Ver fuera del marco")}
+        </label>
         <label className="check">
           <input type="checkbox" checked={boxes} onChange={() => setBoxes(!boxes)} /> {t("Marcar objetos sin imagen")}
         </label>

@@ -434,6 +434,8 @@ export const EN: Record<string, string> = {
   "Buscar por número…": "Search by number…",
   "Buscar frame…": "Search frame…",
   "líneas de texto": "text lines",
+  "Ver fuera del marco": "Show outside the frame",
+  "Muestra lo que está colocado fuera del marco del juego (logros, contadores, objetos escondidos)": "Shows what is placed outside the game frame (achievements, counters, hidden objects)",
   "Mostrar los que empiezan ocultos": "Show the ones that start hidden",
   "El frame los esconde al empezar y los eventos los muestran después": "The frame hides them at start and events show them later",
   "Empieza oculto: el frame lo esconde al empezar.": "Starts hidden: the frame hides it at start.",
