@@ -32,6 +32,7 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
   const [confirming, setConfirming] = useState(false);
   const [job, setJob] = useState<TranslationJob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [glossary, setGlossary] = useState<Record<string, string>>({});
 
   const fail = (e: Error) => setError(e.message);
   const loadServices = () => api.translators().then(setServices, fail);
@@ -39,6 +40,9 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
     void loadServices();
     api.autoState(aid).then((s) => s.running && setJob(s), fail);
   }, [aid]);
+  useEffect(() => {
+    api.glossary(aid, lang).then((g) => setGlossary(g.terms), () => setGlossary({}));
+  }, [aid, lang]);
 
   const running = !!job?.running;
   useEffect(() => {
@@ -53,8 +57,11 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
   }, [running, aid, lang]);
 
   const service = services.find((s) => s.id === provider);
-  const pending = entries.filter((e) => e.status === "pendiente" && (names || e.kind !== "nombre"));
-  const chars = pending.reduce((n, e) => n + e.source.length, 0);
+  // igual que el servidor: lo que está en el glosario se completa solo (también los nombres) y no se envía
+  const inGlossary = (e: TranslationEntry) => Object.prototype.hasOwnProperty.call(glossary, e.source);
+  const pending = entries.filter((e) => e.status === "pendiente" && (names || e.kind !== "nombre" || inGlossary(e)));
+  const sent = pending.filter((e) => !inGlossary(e));
+  const chars = sent.reduce((n, e) => n + e.source.length, 0);
   const address = url ?? service?.url ?? "";
   const model = provider === "claude" ? claudeModel : provider === "openai" ? localModel.trim() : undefined;
   const missing = (!!service?.needs_key && !service.key) || (provider === "openai" && !model);
@@ -182,7 +189,7 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
       ) : confirming ? (
         <div>
           <p>
-            {t("Se van a enviar {n} textos ({chars} caracteres) a {service}, hacia {lang}.", { n: pending.length, chars: chars.toLocaleString(locale()), service: t(service?.name ?? ""), lang: LANGS[lang] })}{" "}
+            {t("Se van a enviar {n} textos ({chars} caracteres) a {service}, hacia {lang}.", { n: sent.length, chars: chars.toLocaleString(locale()), service: t(service?.name ?? ""), lang: LANGS[lang] })}{" "}
             {cost}
           </p>
           <div className="toolbar">
@@ -194,7 +201,13 @@ export default function TranslateAuto({ aid, lang, entries, onProgress }: { aid:
         </div>
       ) : (
         <div className="toolbar">
-          <button disabled={!service || missing || pending.length === 0} onClick={() => setConfirming(true)}>
+          <button
+            disabled={!service || missing || pending.length === 0}
+            onClick={() => {
+              // el glosario puede haber cambiado desde que se abrió la página
+              api.glossary(aid, lang).then((g) => setGlossary(g.terms), () => setGlossary({})).finally(() => setConfirming(true));
+            }}
+          >
             {t("Traducir {n} textos pendientes", { n: pending.length })}
           </button>
           {job && !job.error && <span className="muted small">{job.cancelled ? t("Cancelado: lo traducido quedó guardado.") : t("Terminado.")}</span>}

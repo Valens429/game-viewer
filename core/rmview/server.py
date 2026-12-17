@@ -8,6 +8,7 @@ import re
 import shutil
 import struct
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -52,8 +53,14 @@ class _AssetCache:
     def __init__(self, size: int = 3):
         self.size = size
         self.items: dict[str, tuple] = {}
+        # FastAPI atiende varios pedidos a la vez: sin esto, las primeras imágenes de un juego lo abrirían varias veces
+        self.lock = threading.Lock()
 
     def get(self, aid: str):
+        with self.lock:
+            return self._get(aid)
+
+    def _get(self, aid: str):
         if aid in self.items:
             val = self.items.pop(aid)
             self.items[aid] = val
@@ -76,13 +83,13 @@ class _AssetCache:
             raise HTTPException(404, f"El juego ya no está en {meta['source_path']}: {exc}")
         self.items[aid] = (src, allowed)
         while len(self.items) > self.size:
-            old = next(iter(self.items))
-            self.items.pop(old)[0].close()
+            # no se cierra: otro pedido puede estar leyéndolo todavía (se libera al dejar de usarse)
+            self.items.pop(next(iter(self.items)))
         return self.items[aid]
 
     def drop(self, aid: str) -> None:
-        if aid in self.items:
-            self.items.pop(aid)[0].close()
+        with self.lock:
+            self.items.pop(aid, None)
 
 
 def _save(ir: dict) -> dict:
@@ -139,6 +146,7 @@ def create_app() -> FastAPI:
         return FileResponse(_check_id(aid), media_type="application/json")
 
     assets = _AssetCache()
+    translation = register_translation(app, data_dir, _check_id)
 
     @app.get("/api/analyses/{aid}/asset")
     def get_asset(aid: str, path: str):
@@ -155,19 +163,21 @@ def create_app() -> FastAPI:
                         headers={"Cache-Control": "private, max-age=3600"})
 
     map_views: dict[str, MapViews] = {}
+    map_lock = threading.Lock()
 
     @app.get("/api/analyses/{aid}/rmmap/{map_id}")
     def get_rm_map(aid: str, map_id: int):
         """RPG Maker: tiles y eventos de un mapa para dibujarlo en Jugar."""
         _check_id(aid)
         src, allowed = assets.get(aid)
-        mv = map_views.get(aid)
-        if mv is None or mv.cv.src is not src:
-            if src.engine != "rpgmaker":
-                raise HTTPException(404, "No es un juego de RPG Maker")
-            mv = map_views[aid] = MapViews(src)
-            while len(map_views) > 3:
-                map_views.pop(next(iter(map_views)))
+        with map_lock:
+            mv = map_views.get(aid)
+            if mv is None or mv.cv.src is not src:
+                if src.engine != "rpgmaker":
+                    raise HTTPException(404, "No es un juego de RPG Maker")
+                mv = map_views[aid] = MapViews(src)
+                while len(map_views) > 3:
+                    map_views.pop(next(iter(map_views)))
         view = mv.view(map_id)
         if view is None:
             raise HTTPException(404, "Mapa no encontrado")
@@ -243,8 +253,12 @@ def create_app() -> FastAPI:
 
     @app.delete("/api/analyses/{aid}")
     def delete_analysis(aid: str):
-        assets.drop(aid)
         p = _check_id(aid)
+        assets.drop(aid)
+        with map_lock:
+            map_views.pop(aid, None)
+        translation.cancel(aid)  # una traducción automática en marcha seguiría enviando textos
+        translation.forget(aid)
         p.unlink(missing_ok=True)
         (p.parent / f"{aid}.meta.json").unlink(missing_ok=True)
         return {"ok": True}
@@ -279,7 +293,6 @@ def create_app() -> FastAPI:
         finally:
             os.unlink(tmp.name)
 
-    register_translation(app, data_dir, _check_id)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):

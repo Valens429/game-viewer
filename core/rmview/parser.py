@@ -11,7 +11,6 @@ import re
 from . import model as m
 from .lexer import (
     LABEL_RE,
-    WORD_RE,
     Lex,
     Line,
     block_source,

@@ -27,12 +27,29 @@ export function startBackend(onStatus?: (s: string) => void): Promise<void> {
     if (!("serviceWorker" in navigator)) throw new Error("Este navegador no sirve: falta soporte de service workers.");
     onStatus?.("Preparando el visor…");
     // el número cambia cuando cambia sw.js: así nadie se queda con la versión anterior
-    const script = `${base}sw.js?v=2`;
+    const script = `${base}sw.js?v=3`;
     await navigator.serviceWorker.register(script);
-    await navigator.serviceWorker.ready;
-    while (navigator.serviceWorker.controller?.scriptURL !== script) {
-      await new Promise<void>((r) => navigator.serviceWorker.addEventListener("controllerchange", () => r(), { once: true }));
+    const reg = await navigator.serviceWorker.ready;
+    const changed = (ms: number) =>
+      new Promise<boolean>((r) => {
+        const timer = setTimeout(() => r(false), ms);
+        navigator.serviceWorker.addEventListener("controllerchange", () => (clearTimeout(timer), r(true)), { once: true });
+      });
+    for (let tries = 0; navigator.serviceWorker.controller?.scriptURL !== script; tries++) {
+      // Tras una recarga forzada (Ctrl+Shift+R) la página arranca sin service worker y nadie la reclama sola:
+      // se le pide que lo haga y, si igual no queda controlada, se recarga una vez de forma normal.
+      reg.active?.postMessage({ type: "claim" });
+      if (await changed(3000)) continue;
+      if (tries >= 2) {
+        if (!sessionStorage.getItem("sw-reload")) {
+          sessionStorage.setItem("sw-reload", "1");
+          location.reload();
+          await new Promise(() => {});
+        }
+        throw new Error("No se pudo preparar el visor: recargá la página.");
+      }
     }
+    sessionStorage.removeItem("sw-reload");
     navigator.serviceWorker.addEventListener("message", async (ev) => {
       if (ev.data?.type !== "api") return;
       const port = ev.ports[0];

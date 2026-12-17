@@ -12,8 +12,7 @@ import os
 import struct
 import sys
 import uuid
-import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from . import cfdata
 from .analyze import analyze_source
@@ -195,6 +194,8 @@ def handle(method: str, path: str, query_json: str = "{}", body=None,
                     src.close()
                     _irs.pop(aid, None)
                     _map_views.pop(aid, None)
+                    _translation.service.cancel(aid)
+                    _translation.steps.pop(aid, None)  # la traducción en marcha no sigue enviando textos
                     _translation.service.forget(aid)
                     return 200, "application/json", '{"ok":true}'
                 return 200, "application/json", json.dumps(_irs[aid], ensure_ascii=False)

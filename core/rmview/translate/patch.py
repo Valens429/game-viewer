@@ -6,7 +6,6 @@ import io
 import json
 import re
 import zipfile
-from pathlib import Path
 
 from ..loader import DirSource, GameSource
 from .units import Catalog, normalize, unit_id

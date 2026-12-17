@@ -44,7 +44,8 @@ class Service:
         self.lock = threading.Lock()
 
     def forget(self, aid: str) -> None:
-        self.cache.pop(aid, None)
+        with self.lock:
+            self.cache.pop(aid, None)
 
     # ------------------------------------------------------------- textos
 

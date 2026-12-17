@@ -1112,8 +1112,8 @@ class Analyzer:
                 for k, v in spr.parse_transforms(text).items():
                     transforms.setdefault(k, v)
             # funciones tipo get_pos("left") -> leftpos
-            for m in _POS_ALIAS.finditer(text):
-                aliases.setdefault(m.group(1), m.group(2))
+            for found in _POS_ALIAS.finditer(text):
+                aliases.setdefault(found.group(1), found.group(2))
             gi = re.search(r"gui\.init\(\s*(\d+)\s*,\s*(\d+)", text)
             if gi and screen is None:
                 screen = [int(gi.group(1)), int(gi.group(2))]
@@ -1143,7 +1143,6 @@ class Analyzer:
         """Nombre de imagen/audio del juego → archivo, para las vistas previas."""
         if self.rm is not None:
             return self.rm_asset_maps(all_files)
-        files = set(all_files)
         lower = {f.lower(): f for f in all_files}
         image_map: dict[str, str] = {}
         suffix: dict[str, str] = {}  # "bg/x.png" → archivo, por cada final de ruta (solo si no es ambiguo)

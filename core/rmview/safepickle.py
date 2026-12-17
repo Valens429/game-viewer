@@ -155,6 +155,17 @@ def _reconstructor(cls, base, state=None):
     return cls(state) if state is not None else cls()
 
 
+def _no_size(kind: type):
+    """`bytes(10**10)` reservaría gigas: desde un pickle solo se aceptan bytes armados a partir de datos."""
+
+    def make(*args):
+        if args and isinstance(args[0], int):
+            raise pickle.UnpicklingError(f"{kind.__name__} con un tamaño en lugar de datos")
+        return kind(*args)
+
+    return make
+
+
 _BASIC = {
     ("builtins", "set"): set,
     ("builtins", "frozenset"): frozenset,
@@ -162,8 +173,8 @@ _BASIC = {
     ("builtins", "dict"): dict,
     ("builtins", "tuple"): tuple,
     ("builtins", "str"): str,
-    ("builtins", "bytes"): bytes,
-    ("builtins", "bytearray"): bytearray,
+    ("builtins", "bytes"): _no_size(bytes),
+    ("builtins", "bytearray"): _no_size(bytearray),
     ("builtins", "int"): int,
     ("builtins", "float"): float,
     ("builtins", "bool"): bool,

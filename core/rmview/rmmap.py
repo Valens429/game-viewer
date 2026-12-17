@@ -122,7 +122,8 @@ class MapViews:
                     "tile": g.get("tileId", 0),
                     "opacity": g.get("opacity", 255),
                     "blend": g.get("blendType", 0),
-                    "priority": pg.get("priorityType", 1),
+                    # XP no tiene priorityType: "siempre encima" equivale a encima de los personajes
+                    "priority": pg.get("priorityType", 2 if pg.get("alwaysOnTop") else 1),
                 })
             evs.append({"id": ev["id"], "name": ev.get("name") or "", "x": ev.get("x", 0), "y": ev.get("y", 0),
                         "pages": pages})

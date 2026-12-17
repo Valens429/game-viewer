@@ -1,6 +1,10 @@
 // Servidor "virtual": las llamadas a /api/... las contesta la propia página (Python corriendo en un worker).
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// una pestaña abierta con recarga forzada queda sin controlar: la página lo pide
+self.addEventListener("message", (e) => {
+  if (e.data?.type === "claim") e.waitUntil(self.clients.claim());
+});
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);

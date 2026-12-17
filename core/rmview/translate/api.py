@@ -46,7 +46,7 @@ class AutoRequest(BaseModel):
     url: str | None = None
 
 
-def register(app: FastAPI, data_dir: Callable[[], Path], check_id: Callable[[str], Path]) -> None:
+def register(app: FastAPI, data_dir: Callable[[], Path], check_id: Callable[[str], Path]) -> Service:
     def game_path(aid: str) -> str:
         ir = check_id(aid)
         meta = json.loads((ir.parent / f"{aid}.meta.json").read_text(encoding="utf-8"))
@@ -147,3 +147,5 @@ def register(app: FastAPI, data_dir: Callable[[], Path], check_id: Callable[[str
     @app.delete(base + "/auto")
     def cancel_auto(aid: str):
         return service.cancel(aid)
+
+    return service

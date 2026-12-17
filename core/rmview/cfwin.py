@@ -18,7 +18,6 @@ from __future__ import annotations
 import struct
 import zlib
 from dataclasses import dataclass, field
-from itertools import permutations
 
 from .gmwin import encode_png
 

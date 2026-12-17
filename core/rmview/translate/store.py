@@ -15,9 +15,14 @@ class Store:
 
     def _read(self) -> dict:
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return {}
+        except ValueError:
+            # dañado (p. ej. editado a mano): se aparta para no perderlo y se sigue con uno vacío
+            os.replace(self.path, self.path.with_suffix(".damaged.json"))
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def load(self) -> dict[str, str]:
         """id del texto → traducción."""

@@ -347,7 +347,8 @@ export function drawMap(c: CanvasRenderingContext2D, map: RMMap, im: Imgs, env: 
     }
   };
   tiles(false);
-  sprites.sort((a, b) => (a.priority === 0 ? -1 : 0) - (b.priority === 0 ? -1 : 0) || a.y - b.y);
+  // debajo (0), al nivel (1) y encima (2) de los personajes; dentro de cada nivel, de arriba hacia abajo
+  sprites.sort((a, b) => a.priority - b.priority || a.y - b.y);
   for (const s of sprites) drawSprite(c, map, im, s, camX, camY);
   tiles(true);
 }
