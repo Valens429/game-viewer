@@ -114,8 +114,7 @@ cd web; npm install; npm run build; cd ..
 | Tests | `cd core; ..\.venv\Scripts\python -m pytest` |
 | Juegos de ejemplo | `python samples\build_gm_demo.py` y `python samples\build_gm_project.py` (GameMaker), `build_rm_demo.py`, `build_xp_demo.py`, `build_vx_demo.py` (RPG Maker), `build_compiled_demo.py` (Ren'Py), `build_cf_demo.py` (Clickteam Fusion) |
 
-La estructura de carpetas está explicada en [README.md](README.md#development). El plan y lo que falta de GameMaker están en
-[PLAN_GAMEMAKER.md](PLAN_GAMEMAKER.md); los de Clickteam, en [PLAN_CLICKTEAM.md](PLAN_CLICKTEAM.md).
+La estructura de carpetas está explicada en [README.md](README.md#development).
 
 ### Límites conocidos
 

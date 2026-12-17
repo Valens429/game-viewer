@@ -129,8 +129,6 @@ core/rmview/    Python analyzer + FastAPI server
 core/tests/     pytest suite
 web/src/        React + TypeScript interface (graphs with Cytoscape); engine.ts holds the per-engine theme
 samples/        sample game generators (pixelart.py draws all the art; gm_compile.py is a tiny GML compiler for test games)
-PLAN_GAMEMAKER.md   how the GameMaker support was planned and what is left
-PLAN_CLICKTEAM.md   the same for Clickteam Fusion
 ```
 
 ### Known gaps
